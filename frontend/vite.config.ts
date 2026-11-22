@@ -14,7 +14,7 @@ export default defineConfig(({ command, mode }) => {
     } catch {}
   }
   if (!base) {
-    base = command === 'build' ? '/game/chessUno/' : '/';
+    base = '/';
   }
 
   return {
