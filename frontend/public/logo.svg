@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#1e2433" />
+      <stop offset="100%" stop-color="#0a0d14" />
+    </radialGradient>
+
+    <!-- Gold King Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="45%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+
+    <!-- UNO Colors -->
+    <linearGradient id="cardRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f87171" /><stop offset="100%" stop-color="#dc2626" />
+    </linearGradient>
+    <linearGradient id="cardBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" /><stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="cardGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80" /><stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+    <linearGradient id="cardYellow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" /><stop offset="100%" stop-color="#eab308" />
+    </linearGradient>
+
+    <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background Shield -->
+  <rect width="512" height="512" rx="100" fill="url(#bgGlow)" stroke="#f59e0b" stroke-opacity="0.3" stroke-width="4"/>
+
+  <!-- Ambient Color Radiance (UNO 4-card spread backglow) -->
+  <circle cx="170" cy="200" r="80" fill="#dc2626" opacity="0.18" filter="url(#goldGlow)" />
+  <circle cx="220" cy="180" r="80" fill="#2563eb" opacity="0.18" filter="url(#goldGlow)" />
+  <circle cx="290" cy="180" r="80" fill="#16a34a" opacity="0.18" filter="url(#goldGlow)" />
+  <circle cx="340" cy="200" r="80" fill="#eab308" opacity="0.18" filter="url(#goldGlow)" />
+
+  <!-- Subtle Tactical Deck Splay in Background -->
+  <g transform="translate(256, 280)">
+    <rect x="-105" y="-130" width="70" height="110" rx="10" fill="url(#cardRed)" transform="rotate(-26)" opacity="0.8" stroke="#ffffff" stroke-width="2" />
+    <rect x="-65" y="-140" width="70" height="110" rx="10" fill="url(#cardBlue)" transform="rotate(-9)" opacity="0.85" stroke="#ffffff" stroke-width="2" />
+    <rect x="-5" y="-140" width="70" height="110" rx="10" fill="url(#cardGreen)" transform="rotate(9)" opacity="0.85" stroke="#ffffff" stroke-width="2" />
+    <rect x="35" y="-130" width="70" height="110" rx="10" fill="url(#cardYellow)" transform="rotate(26)" opacity="0.8" stroke="#ffffff" stroke-width="2" />
+  </g>
+
+  <!-- Center Chess King Silhouette (App's exact Brand Geometry) -->
+  <g transform="translate(100, 72) scale(13)" filter="url(#goldGlow)">
+    <!-- Base Plate -->
+    <path d="M5 21h14" fill="none" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Tapered Body -->
+    <path d="M7 11h10l-1.5 7h-7L7 11z" fill="#0f131a" fill-opacity="0.85" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Crown Triangular Point -->
+    <path d="M12 3L9 7h6l-3-4z" fill="url(#goldGrad)" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
