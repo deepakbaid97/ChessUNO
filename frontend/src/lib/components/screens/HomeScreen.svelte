@@ -2,15 +2,18 @@
   import { createEventDispatcher } from 'svelte';
 
   export let isCreating: boolean = false;
+  export let isFindingMatch: boolean = false;
   export let errorMessage: string = '';
 
   const dispatch = createEventDispatcher<{
     createGame: { playerName: string; seed?: number };
     joinGame: { invitationToken: string; playerName: string };
+    quickPlay: { playerName: string; bestOf?: number; moveTimeLimitSeconds?: number | null; seed?: number };
   }>();
 
   let createPlayerName = 'Alice';
   let joinPlayerName = 'Bob';
+  let quickPlayPlayerName = 'Challenger';
   let joinToken = '';
 
   export let defaultSeed: number | undefined = undefined;
@@ -22,6 +25,20 @@
         payload.seed = defaultSeed;
       }
       dispatch('createGame', payload);
+    }
+  }
+
+  function handleQuickPlay() {
+    if (quickPlayPlayerName.trim()) {
+      const payload: { playerName: string; bestOf?: number; moveTimeLimitSeconds?: number | null; seed?: number } = {
+        playerName: quickPlayPlayerName.trim(),
+        bestOf: 1,
+        moveTimeLimitSeconds: null
+      };
+      if (defaultSeed !== undefined) {
+        payload.seed = defaultSeed;
+      }
+      dispatch('quickPlay', payload);
     }
   }
 
@@ -136,6 +153,39 @@
         Join Match
       </button>
     </div>
+
+    <div class="mode-card panel">
+      <div class="mode-header">
+        <span class="mode-tag green-tag">Auto-Queue • Matchmaking</span>
+        <h3>Quick Play</h3>
+      </div>
+      <p class="mode-desc">Enter the live matchmaking queue and automatically pair with the next available player.</p>
+
+      <div class="form-group">
+        <label for="quickplay-name">Player Name</label>
+        <input
+          id="quickplay-name"
+          bind:value={quickPlayPlayerName}
+          placeholder="Enter your name"
+          disabled={isFindingMatch}
+          autocomplete="off"
+          spellcheck="false"
+          data-gramm="false"
+          data-gramm_editor="false"
+          data-enable-grammarly="false"
+          data-testid="input-quickplay-name"
+        />
+      </div>
+
+      <button
+        class="btn btn-green btn-block"
+        on:click={handleQuickPlay}
+        disabled={isFindingMatch || !quickPlayPlayerName.trim()}
+        data-testid="btn-quick-play"
+      >
+        {isFindingMatch ? 'Joining Queue...' : 'Find Opponent'}
+      </button>
+    </div>
   </div>
 
   <div class="rules-highlight panel">
@@ -233,11 +283,11 @@
 
   .modes-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 18px;
   }
 
-  @media (max-width: 680px) {
+  @media (max-width: 820px) {
     .modes-grid {
       grid-template-columns: 1fr;
     }
@@ -276,6 +326,22 @@
     background-color: rgba(59, 130, 246, 0.14);
     color: #93c5fd;
     border: 1px solid rgba(59, 130, 246, 0.3);
+  }
+
+  .green-tag {
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+
+  .btn-green {
+    background-color: var(--accent-green);
+    color: #052e16;
+    font-weight: 700;
+  }
+
+  .btn-green:hover:not(:disabled) {
+    filter: brightness(1.08);
   }
 
   h3 {

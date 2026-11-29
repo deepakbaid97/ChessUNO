@@ -151,3 +151,44 @@ export interface GameSessionView {
   revision: number;
 }
 
+export interface SeriesConfig {
+  bestOf: number;
+}
+
+export interface TimeControlConfig {
+  moveTimeLimitSeconds?: number | null;
+  totalTimeLimitSeconds?: number | null;
+}
+
+export interface MatchRulesConfig {
+  series: SeriesConfig;
+  timeControl: TimeControlConfig;
+  customSeed?: number | null;
+}
+
+export type MatchTicketStatus = 'Queued' | 'Matched' | 'Cancelled' | 'Expired';
+
+export interface MatchedPlayerCredentials {
+  gameId: string;
+  invitationToken: string;
+  playerId: string;
+  playerToken: string;
+  assignedColor: PlayerColor;
+  opponentName: string;
+  rules: MatchRulesConfig;
+}
+
+export interface MatchmakingTicketResponse {
+  ticketId: string;
+  playerName: string;
+  status: MatchTicketStatus;
+  enqueuedAt: string;
+  rules: MatchRulesConfig;
+  matchResult?: MatchedPlayerCredentials | null;
+}
+
+export interface MatchFoundEventData extends MatchedPlayerCredentials {
+  ticketId: string;
+}
+
+
