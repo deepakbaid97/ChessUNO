@@ -120,6 +120,20 @@
     cardAnimationService.dismiss();
     const square = event.detail.square;
 
+    if (!isMyTurn) {
+      return;
+    }
+
+    if (storeState?.turnPhase === 'DrawPhase') {
+      dispatch('showToast', { text: 'Draw your turn card first to unlock board actions!', type: 'info' });
+      return;
+    }
+
+    if (storeState?.turnPhase === 'AwaitingChoice') {
+      dispatch('showToast', { text: 'Select a Wild card ability in the command panel first!', type: 'info' });
+      return;
+    }
+
     if (activeAbilityMode === 'swap') {
       if (!storeState?.boardFen || !storeState?.assignedColor) return;
       const eligible = getEligibleSwapSquares(storeState.boardFen, storeState.assignedColor);
@@ -383,10 +397,13 @@
 
     <!-- Chessboard -->
     <div class="area-board">
-      {#if showMatchStartBanner && (storeState?.revision ?? 0) <= 1}
+      {#if showMatchStartBanner && (storeState?.revision ?? 0) <= 2}
         <div class="match-start-pill" aria-live="polite">
           <span class="start-dot"></span>
-          <span>MATCH START • WHITE TO MOVE</span>
+          <span>
+            YOU ARE {(storeState?.assignedColor || 'White').toUpperCase()} •
+            {storeState?.assignedColor === 'White' ? 'YOUR TURN FIRST' : 'WHITE MOVES FIRST'}
+          </span>
         </div>
       {:else if floatingMoveToast}
         <div class="floating-move-toast" aria-live="polite">
@@ -400,6 +417,7 @@
         perspective={storeState?.assignedColor || 'White'}
         activePlayer={storeState?.activePlayer || 'White'}
         {isMyTurn}
+        turnPhase={storeState?.turnPhase || 'DrawPhase'}
         selectedSquare={displayedSelectedSquare}
         validDestinations={displayedValidDestinations}
         lastMove={storeState?.lastMove || null}
@@ -409,6 +427,7 @@
         mode={activeAbilityMode === 'none' ? 'normal' : activeAbilityMode}
         on:squareSelected={handleSquareSelected}
         on:moveProposed={handleMoveProposed}
+        on:requestDrawCard={() => dispatch('drawCard')}
       />
     </div>
 
@@ -422,6 +441,11 @@
         reserves={myReserves}
         isOpponent={false}
         hasActiveRevivals={activeAbilityMode === 'revival' || (storeState?.remainingRevivals || 0) > 0}
+        {selectedRevivalPiece}
+        on:selectReservePiece={(e) => {
+          activeAbilityMode = 'revival';
+          selectedRevivalPiece = e.detail.pieceType;
+        }}
       >
         <div slot="actions" class="player-actions-cluster">
           <PushToTalkControl
@@ -453,6 +477,11 @@
         inCheck={!!storeState?.inCheck}
         {isGameOver}
         activeCardName={storeState?.activeCard?.name}
+        {isMyTurn}
+        turnPhase={storeState?.turnPhase || 'DrawPhase'}
+        remainingMoves={storeState?.remainingMoves || 0}
+        remainingRevivals={storeState?.remainingRevivals || 0}
+        canSwap={!!storeState?.canSwap}
       />
 
       {#if activeAbilityMode !== 'none'}
@@ -478,6 +507,8 @@
         canSwap={!!storeState?.canSwap}
         availableChoices={storeState?.availableChoices || []}
         remainingDeckCount={storeState?.remainingDeckCount || 0}
+        {activeAbilityMode}
+        reserveCount={myReserves.length}
         on:drawCard={() => dispatch('drawCard')}
         on:endTurn={() => dispatch('endTurn')}
         on:submitChoice={(e) => dispatch('submitChoice', e.detail)}

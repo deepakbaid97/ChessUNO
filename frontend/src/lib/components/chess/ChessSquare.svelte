@@ -17,6 +17,7 @@
   export let isCaptureImpact: boolean = false;
   export let isRevivalTarget: boolean = false;
   export let isSwapTarget: boolean = false;
+  export let isSwapFirstSelected: boolean = false;
 
   const dispatch = createEventDispatcher<{
     select: { square: string };
@@ -61,7 +62,7 @@
     <span class="coordinate coord-file">{fileChar}</span>
   {/if}
 
-  {#if isSelected}
+  {#if isSwapFirstSelected}
     <span class="selected-tag" aria-hidden="true">1ST</span>
   {/if}
 

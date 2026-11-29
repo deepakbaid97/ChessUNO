@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte';
   import type { PlayerColor, PieceType } from '../../types/game';
   import ChessPiece from '../chess/ChessPiece.svelte';
 
@@ -10,9 +11,15 @@
   export let isOpponent: boolean = false;
   export let isSpeaking: boolean = false;
   export let hasActiveRevivals: boolean = false;
+  export let selectedRevivalPiece: string | null = null;
+
+  const dispatch = createEventDispatcher<{
+    selectReservePiece: { pieceType: string };
+  }>();
 
   $: initials = name ? name.substring(0, 2).toUpperCase() : '??';
   $: isWhite = color === 'White';
+  $: canSelectReserve = isCurrentTurn && !isOpponent && hasActiveRevivals;
 
   function asPieceType(piece: string): PieceType {
     return piece as PieceType;
@@ -56,15 +63,27 @@
     {#if reserves.length > 0}
       <div
         class="reserves-strip"
-        class:attention-pulse={isCurrentTurn && !isOpponent && hasActiveRevivals}
-        title="Captured friendly pieces available for revival"
+        class:attention-pulse={canSelectReserve && !selectedRevivalPiece}
+        title={canSelectReserve ? 'Tap a captured piece to deploy onto the board' : 'Captured friendly pieces available for revival'}
       >
         <span class="reserves-label">Reserve ({reserves.length}):</span>
         <div class="reserves-icons">
           {#each reserves.slice(0, 6) as piece}
-            <span class="reserve-mini">
-              <ChessPiece type={asPieceType(piece)} {color} size={18} />
-            </span>
+            {#if canSelectReserve}
+              <button
+                type="button"
+                class="reserve-mini reserve-mini-btn"
+                class:selected={selectedRevivalPiece === piece}
+                on:click={() => dispatch('selectReservePiece', { pieceType: piece })}
+                title="Deploy {piece}"
+              >
+                <ChessPiece type={asPieceType(piece)} {color} size={18} />
+              </button>
+            {:else}
+              <span class="reserve-mini">
+                <ChessPiece type={asPieceType(piece)} {color} size={18} />
+              </span>
+            {/if}
           {/each}
           {#if reserves.length > 6}
             <span class="reserve-more desktop-more">+{reserves.length - 6}</span>
@@ -325,6 +344,27 @@
   .reserve-mini {
     display: inline-flex;
     align-items: center;
+  }
+
+  .reserve-mini-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(78, 222, 163, 0.45);
+    border-radius: 4px;
+    padding: 2px;
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .reserve-mini-btn:hover {
+    background: rgba(78, 222, 163, 0.18);
+    border-color: var(--accent-green);
+    transform: translateY(-1px);
+  }
+
+  .reserve-mini-btn.selected {
+    background: rgba(78, 222, 163, 0.28);
+    border-color: var(--accent-green);
+    box-shadow: 0 0 6px var(--accent-green-glow);
   }
 
   .reserve-more {

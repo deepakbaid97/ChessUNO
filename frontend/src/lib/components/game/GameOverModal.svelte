@@ -79,7 +79,7 @@
         </div>
         {#if totalMoves > 0}
           <div class="summary-item">
-            <span>Total Revisions</span>
+            <span>Total Actions</span>
             <strong>{totalMoves}</strong>
           </div>
         {/if}

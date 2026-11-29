@@ -96,7 +96,7 @@ export function computeCoachGuide(input: CoachGuideInput): CoachGuide {
         badge: 'REVIVAL • NO RESERVES',
         tone: 'your-turn',
         headline: 'No Captured Pieces to Revive',
-        instruction: 'Your reserve pool is empty. Tap "End Turn Early" below to finish your turn.'
+        instruction: 'Your reserve pool is empty. Tap "End Turn ›" below to finish your turn.'
       };
     }
     if (myKingInCheck) {
@@ -185,6 +185,6 @@ export function computeCoachGuide(input: CoachGuideInput): CoachGuide {
     badge: 'YOUR TURN',
     tone: 'your-turn',
     headline: 'Turn Actions Complete',
-    instruction: 'Tap "End Turn Early" below if your turn has not completed automatically.'
+    instruction: 'Tap "End Turn ›" below if your turn has not completed automatically.'
   };
 }

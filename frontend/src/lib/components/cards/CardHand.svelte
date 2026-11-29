@@ -13,6 +13,8 @@
   export let remainingDeckCount: number = 108;
   export let isDrawing: boolean = false;
   export let availableChoices: string[] = [];
+  export let activeAbilityMode: 'none' | 'swap' | 'revival' = 'none';
+  export let reserveCount: number | undefined = undefined;
 
   const dispatch = createEventDispatcher<{
     drawCard: void;
@@ -64,7 +66,21 @@
     setTimeout(() => { bumpRevivals = false; }, 300);
   }
 
-  $: isCardExhausted = isMyTurn && turnPhase === 'ActionPhase' && remainingMoves === 0 && remainingRevivals === 0 && !canSwap;
+  $: hasAvailableReserves = reserveCount === undefined || reserveCount > 0;
+
+  $: isCardExhausted =
+    isMyTurn &&
+    turnPhase === 'ActionPhase' &&
+    remainingMoves === 0 &&
+    (remainingRevivals === 0 || !hasAvailableReserves) &&
+    !canSwap;
+
+  $: shouldHighlightEndTurn =
+    isMyTurn &&
+    turnPhase === 'ActionPhase' &&
+    remainingMoves === 0 &&
+    !canSwap &&
+    (remainingRevivals === 0 || !hasAvailableReserves);
 
   function handleCardClick(event: CustomEvent<{ card: CardModel }>) {
     selectedCard = event.detail.card;
@@ -152,7 +168,7 @@
                 {/if}
               </div>
 
-              {#if canSwap}
+              {#if canSwap && activeAbilityMode !== 'swap'}
                 <button
                   class="btn btn-gold swap-action-btn"
                   class:attention-pulse={canSwap}
@@ -163,7 +179,7 @@
                 </button>
               {/if}
 
-              {#if remainingRevivals > 0}
+              {#if remainingRevivals > 0 && hasAvailableReserves && activeAbilityMode !== 'revival'}
                 <button
                   class="btn btn-primary revival-action-btn"
                   class:attention-pulse={remainingRevivals > 0}
@@ -178,10 +194,11 @@
                 <span class="deck-counter">DRAW DECK: {remainingDeckCount} LEFT</span>
                 <button
                   class="pass-turn-link"
+                  class:primary-end-turn={shouldHighlightEndTurn}
                   on:click={() => dispatch('endTurn')}
                   data-testid="btn-end-turn"
                 >
-                  Pass / End Turn ›
+                  {shouldHighlightEndTurn ? 'End Turn ›' : 'Pass / End Turn ›'}
                 </button>
               </div>
             </div>
@@ -592,6 +609,16 @@
   .pass-turn-link:hover {
     color: var(--accent-gold-bright);
     border-color: var(--accent-gold);
+  }
+
+  .pass-turn-link.primary-end-turn {
+    background-color: var(--accent-gold);
+    border-color: var(--accent-gold-bright);
+    color: #10131a;
+    font-weight: 800;
+    padding: 6px 14px;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+    animation: swapActionPulse 1.35s ease-in-out infinite alternate;
   }
 
   .opponent-card-status {
