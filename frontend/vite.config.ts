@@ -30,10 +30,11 @@ export default defineConfig(({ command, mode }) => {
               return 'signalr';
             }
             if (
-              id.includes('/components/chess/') ||
-              id.includes('/components/cards/') ||
-              id.includes('/components/game/') ||
-              id.includes('GameArena.svelte')
+              !id.includes('node_modules') &&
+              (id.includes('/components/chess/') ||
+                id.includes('/components/cards/') ||
+                id.includes('/components/game/') ||
+                id.includes('GameArena.svelte'))
             ) {
               return 'arena';
             }
