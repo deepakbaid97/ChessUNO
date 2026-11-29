@@ -438,6 +438,26 @@
     await handleReturnHome();
   }
 
+  async function handleInviteFriendFromQueue() {
+    const ticketToCancel = activeTicketId;
+    const playerName = activeQueuePlayerName || 'Host';
+    activeTicketId = '';
+
+    if (ticketToCancel) {
+      await signalRService.unsubscribeMatchmakingTicket(ticketToCancel).catch(() => {});
+      await matchmakingService.cancel(ticketToCancel).catch(() => {});
+    }
+
+    await handleCreateGame(
+      new CustomEvent('createGame', {
+        detail: {
+          playerName,
+          seed: customSeed
+        }
+      })
+    );
+  }
+
   async function handleProposeMove(event: CustomEvent<{ from: string; to: string; promotion?: PieceType }>) {
     if (isSubmitting) return;
     isSubmitting = true;
@@ -615,6 +635,7 @@
         bestOf={activeBestOf}
         moveTimeLimitSeconds={activeMoveTimeLimit}
         on:cancel={handleCancelMatchmaking}
+        on:inviteFriendInstead={handleInviteFriendFromQueue}
       />
     {:else if currentView === 'JOIN'}
       <JoinGameScreen

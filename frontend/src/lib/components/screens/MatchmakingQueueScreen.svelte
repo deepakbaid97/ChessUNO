@@ -6,12 +6,15 @@
   export let bestOf: number = 1;
   export let moveTimeLimitSeconds: number | null = null;
   export let statusText: string = 'Searching for an available opponent...';
+  export let fallbackThresholdSeconds: number = 30;
+  export let initialElapsedSeconds: number = 0;
 
   const dispatch = createEventDispatcher<{
     cancel: void;
+    inviteFriendInstead: void;
   }>();
 
-  let elapsedSeconds = 0;
+  let elapsedSeconds = initialElapsedSeconds;
   let timer: ReturnType<typeof setInterval> | null = null;
 
   onMount(() => {
@@ -28,6 +31,7 @@
   });
 
   $: formattedElapsed = `${Math.floor(elapsedSeconds / 60)}:${String(elapsedSeconds % 60).padStart(2, '0')}`;
+  $: showInviteSuggestion = elapsedSeconds >= fallbackThresholdSeconds;
 </script>
 
 <div class="matchmaking-screen" data-testid="matchmaking-screen">
@@ -74,6 +78,25 @@
       </div>
       <p class="auto-hint">The match will start automatically as soon as another player joins the queue.</p>
     </div>
+
+    {#if showInviteSuggestion}
+      <div class="invite-suggestion-box" data-testid="invite-friend-suggestion">
+        <div class="suggestion-header">
+          <span class="suggestion-badge">No Opponents Found Yet</span>
+          <strong>Want to invite a friend instead?</strong>
+        </div>
+        <p class="suggestion-desc">
+          Queue seems quiet right now. Generate a private match link and QR code to share directly with a friend!
+        </p>
+        <button
+          class="btn btn-gold btn-sm suggestion-btn"
+          on:click={() => dispatch('inviteFriendInstead')}
+          data-testid="btn-invite-friend-instead"
+        >
+          Create Match &amp; Share Link / QR Code
+        </button>
+      </div>
+    {/if}
 
     <div class="cancel-area">
       <button
@@ -214,6 +237,61 @@
   .auto-hint {
     font-size: 0.78rem;
     color: var(--text-dim);
+  }
+
+  .invite-suggestion-box {
+    background-color: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    text-align: center;
+    animation: fadeIn 0.25s ease-out;
+  }
+
+  .suggestion-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .suggestion-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-gold);
+    font-family: var(--font-mono);
+  }
+
+  .suggestion-header strong {
+    font-size: 0.92rem;
+    color: var(--text-main);
+  }
+
+  .suggestion-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    line-height: 1.38;
+  }
+
+  .suggestion-btn {
+    width: 100%;
+    font-weight: 700;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .cancel-area {

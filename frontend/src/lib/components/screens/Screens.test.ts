@@ -94,6 +94,27 @@ describe('Screen Components', () => {
     expect(cancelled).toBe(true);
   });
 
+  it('MatchmakingQueueScreen displays invite friend suggestion after 30 seconds and dispatches inviteFriendInstead', async () => {
+    const { getByTestId, component } = render(MatchmakingQueueScreen, {
+      props: {
+        playerName: 'Kasparov',
+        ticketId: '12345678-abcd-ef00',
+        initialElapsedSeconds: 30,
+        fallbackThresholdSeconds: 30
+      }
+    });
+
+    expect(getByTestId('invite-friend-suggestion')).toBeTruthy();
+
+    let invitedFriend = false;
+    component.$on('inviteFriendInstead', () => {
+      invitedFriend = true;
+    });
+
+    await fireEvent.click(getByTestId('btn-invite-friend-instead'));
+    expect(invitedFriend).toBe(true);
+  });
+
   it('WaitingRoom displays link and copies to clipboard', async () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, {
