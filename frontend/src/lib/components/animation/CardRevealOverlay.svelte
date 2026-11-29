@@ -91,7 +91,7 @@
 
     try {
       // ----------------------------------------------------
-      // PHASE 1: Anticipation (0 - 0.22s)
+      // PHASE 1: Anticipation (0 - 0.14s)
       // ----------------------------------------------------
       cardAnimationService.setPhase('anticipation');
 
@@ -110,13 +110,13 @@
             `translate3d(${startX}px, ${startY}px, 0px) scale(0.64) rotate(0deg)`
           ]
         },
-        { duration: 0.22, easing: 'ease-in-out' }
+        { duration: 0.14, easing: 'ease-in-out' }
       );
       activeAnimations.push(anim1);
       await anim1;
 
       // ----------------------------------------------------
-      // PHASE 2: Card Launch towards Center (0.22s - 0.62s)
+      // PHASE 2: Card Launch towards Center (0.14s - 0.38s)
       // ----------------------------------------------------
       cardAnimationService.setPhase('launch');
 
@@ -129,7 +129,7 @@
             `translate3d(0px, 0px, 0px) scale(2.3)`
           ]
         },
-        { duration: 0.38, easing: [0.16, 1, 0.3, 1] }
+        { duration: 0.24, easing: [0.16, 1, 0.3, 1] }
       );
 
       const anim2b = animate(
@@ -141,14 +141,14 @@
             'rotateY(80deg) rotateX(0deg)'
           ]
         },
-        { duration: 0.38, easing: 'ease-in' }
+        { duration: 0.24, easing: 'ease-in' }
       );
 
       activeAnimations.push(anim2a, anim2b);
       await Promise.all([anim2a, anim2b]);
 
       // ----------------------------------------------------
-      // PHASE 3: Card Reveal Flip & Spring Bounce (0.62s - 1.02s)
+      // PHASE 3: Card Reveal Flip & Spring Bounce (0.38s - 0.62s)
       // ----------------------------------------------------
       cardAnimationService.setPhase('reveal');
 
@@ -157,7 +157,7 @@
         {
           transform: ['rotateY(80deg)', 'rotateY(-10deg)', 'rotateY(0deg)']
         },
-        { duration: 0.36, easing: [0.34, 1.56, 0.64, 1] }
+        { duration: 0.24, easing: [0.34, 1.56, 0.64, 1] }
       );
 
       const anim3b = animate(
@@ -165,14 +165,14 @@
         {
           transform: ['translate3d(0px, 0px, 0px) scale(2.3)', 'translate3d(0px, 0px, 0px) scale(2.55)', 'translate3d(0px, 0px, 0px) scale(2.45)']
         },
-        { duration: 0.36, easing: [0.34, 1.56, 0.64, 1] }
+        { duration: 0.24, easing: [0.34, 1.56, 0.64, 1] }
       );
 
       activeAnimations.push(anim3a, anim3b);
       await Promise.all([anim3a, anim3b]);
 
       // ----------------------------------------------------
-      // PHASE 4: Celebration (Shockwave, Particles, Emblem Pop) (1.02s - 1.38s)
+      // PHASE 4: Celebration (Shockwave, Particles, Emblem Pop) (0.62s - 0.90s)
       // ----------------------------------------------------
       cardAnimationService.setPhase('celebration');
 
@@ -187,7 +187,7 @@
             transform: ['translate3d(-50%, -50%, 0) scale(0.35)', 'translate3d(-50%, -50%, 0) scale(2.8)'],
             opacity: [1, 0]
           },
-          { duration: 0.42, easing: [0.1, 0.8, 0.3, 1] }
+          { duration: 0.28, easing: [0.1, 0.8, 0.3, 1] }
         );
         celebrationPromises.push(shockAnim);
         activeAnimations.push(shockAnim);
@@ -202,7 +202,7 @@
             transform: ['translate3d(-50%, -50%, 0) scale(0.7)', 'translate3d(-50%, -50%, 0) scale(1.8)'],
             opacity: [0.9, 0]
           },
-          { duration: 0.42, easing: 'ease-out' }
+          { duration: 0.28, easing: 'ease-out' }
         );
         celebrationPromises.push(bloomAnim);
         activeAnimations.push(bloomAnim);
@@ -227,7 +227,7 @@
               ],
               opacity: [1, 1, 0]
             },
-            { duration: 0.42, easing: [0.16, 1, 0.3, 1] }
+            { duration: 0.28, easing: [0.16, 1, 0.3, 1] }
           );
           celebrationPromises.push(pAnim);
           activeAnimations.push(pAnim);
@@ -241,7 +241,7 @@
           {
             transform: ['scale(0.8)', 'scale(1.28)', 'scale(1)']
           },
-          { duration: 0.34, easing: [0.34, 1.56, 0.64, 1] }
+          { duration: 0.24, easing: [0.34, 1.56, 0.64, 1] }
         );
         celebrationPromises.push(emblemAnim);
         activeAnimations.push(emblemAnim);
@@ -249,11 +249,11 @@
 
       await Promise.all(celebrationPromises);
 
-      // Brief hold to absorb the triumph (~80ms)
-      await new Promise(r => setTimeout(r, 80));
+      // Brief hold (~50ms)
+      await new Promise(r => setTimeout(r, 50));
 
       // ----------------------------------------------------
-      // PHASE 5: Return to Dock (1.46s - 1.76s)
+      // PHASE 5: Return to Dock (0.95s - 1.15s)
       // ----------------------------------------------------
       cardAnimationService.setPhase('return');
 
@@ -267,7 +267,7 @@
           ],
           opacity: [1, 1, 0]
         },
-        { duration: 0.34, easing: [0.3, 0, 0.8, 0.15] }
+        { duration: 0.22, easing: [0.3, 0, 0.8, 0.15] }
       );
 
       activeAnimations.push(anim5);
@@ -414,7 +414,8 @@
     border: none;
     padding: 0;
     margin: 0;
-    pointer-events: none;
+    pointer-events: auto;
+    cursor: pointer;
     perspective: 1200px;
     overflow: hidden;
   }

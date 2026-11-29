@@ -162,12 +162,51 @@ export function createGameStore() {
           return s;
         }
 
+        const nextBoardFen = updateData.boardFen || s.boardFen;
+        const nextActivePlayer = updateData.activePlayer || s.activePlayer;
+        const nextTurnPhase = updateData.turnPhase || s.turnPhase;
+        const nextRemainingMoves = updateData.remainingMoves ?? s.remainingMoves;
+        const nextLegalMoves = updateData.legalMoves || s.legalMoves;
+
+        // First-Principles Multi-Move Chaining:
+        // If it is still the local player's turn in ActionPhase with remainingMoves > 0
+        // and they just moved a piece to s.lastMove.to, automatically pre-select that piece
+        // at its new square if it has legal follow-up moves.
+        let chainedSelectedSquare: string | null = null;
+        let chainedValidDestinations: string[] = [];
+
+        if (
+          nextActivePlayer === s.assignedColor &&
+          nextTurnPhase === 'ActionPhase' &&
+          nextRemainingMoves > 0 &&
+          s.lastMove?.to &&
+          s.lastAcceptedMove?.player === s.assignedColor
+        ) {
+          const candidateSq = s.lastMove.to;
+          const matrix = parseFenToMatrix(nextBoardFen);
+          const { row, col } = getSquareIndex(candidateSq);
+          const piece = matrix[row]?.[col];
+          if (piece && piece.color === s.assignedColor) {
+            const followUpDests = Array.from(
+              new Set(
+                nextLegalMoves
+                  .filter(m => m.startsWith(candidateSq))
+                  .map(m => m.substring(2, 4))
+              )
+            );
+            if (followUpDests.length > 0) {
+              chainedSelectedSquare = candidateSq;
+              chainedValidDestinations = followUpDests;
+            }
+          }
+        }
+
         return {
           ...s,
-          boardFen: updateData.boardFen || s.boardFen,
-          activePlayer: updateData.activePlayer || s.activePlayer,
-          turnPhase: updateData.turnPhase || s.turnPhase,
-          remainingMoves: updateData.remainingMoves ?? s.remainingMoves,
+          boardFen: nextBoardFen,
+          activePlayer: nextActivePlayer,
+          turnPhase: nextTurnPhase,
+          remainingMoves: nextRemainingMoves,
           remainingRevivals: updateData.remainingRevivals ?? s.remainingRevivals,
           canSwap: updateData.canSwap ?? s.canSwap,
           inCheck: updateData.inCheck ?? s.inCheck,
@@ -178,10 +217,10 @@ export function createGameStore() {
           activeCard: updateData.activeCard !== undefined ? updateData.activeCard : s.activeCard,
           whiteReserves: updateData.whiteReserves || s.whiteReserves,
           blackReserves: updateData.blackReserves || s.blackReserves,
-          legalMoves: updateData.legalMoves || s.legalMoves,
+          legalMoves: nextLegalMoves,
           availableChoices: updateData.availableChoices || [],
-          selectedSquare: null,
-          validDestinations: []
+          selectedSquare: chainedSelectedSquare,
+          validDestinations: chainedValidDestinations
         };
       });
     },

@@ -163,4 +163,36 @@ describe('gameStore', () => {
     });
     expect(get(store).moveEventCounter).toBe(2);
   });
+
+  it('auto-chains piece selection onto destination square when remainingMoves > 0 on multi-move turn', () => {
+    store.applySnapshot({
+      ...dummySnapshot,
+      assignedColor: 'White',
+      activePlayer: 'White',
+      turnPhase: 'ActionPhase',
+      remainingMoves: 2
+    });
+
+    const postMoveFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1';
+    store.onMoveAccepted({
+      player: 'White',
+      from: 'e2',
+      to: 'e4',
+      boardFen: postMoveFen
+    });
+
+    store.applyUpdate({
+      boardFen: postMoveFen,
+      activePlayer: 'White',
+      turnPhase: 'ActionPhase',
+      remainingMoves: 1,
+      legalMoves: ['e4e5', 'd2d4'],
+      gameStatus: 'Active',
+      revision: 2
+    });
+
+    const chainedState = get(store);
+    expect(chainedState.selectedSquare).toBe('e4');
+    expect(chainedState.validDestinations).toEqual(['e5']);
+  });
 });

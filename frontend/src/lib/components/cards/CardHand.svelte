@@ -15,6 +15,8 @@
   export let availableChoices: string[] = [];
   export let activeAbilityMode: 'none' | 'swap' | 'revival' = 'none';
   export let reserveCount: number | undefined = undefined;
+  export let lastDrawnCard: CardModel | null = null;
+  export let lastDrawerColor: string | null = null;
 
   const dispatch = createEventDispatcher<{
     drawCard: void;
@@ -103,6 +105,13 @@
   <div class="cards-display">
     {#if turnPhase === 'DrawPhase' && isMyTurn}
       <div class="draw-card-slot" data-testid="draw-card-slot">
+        {#if lastDrawnCard}
+          <div class="last-played-banner" data-testid="last-played-card-banner">
+            <span class="last-played-tag">LAST CARD ({(lastDrawerColor || 'PREV').toUpperCase()})</span>
+            <strong class="last-played-name">{lastDrawnCard.name}</strong>
+            <span class="last-played-desc">— {lastDrawnCard.description}</span>
+          </div>
+        {/if}
         <button
           class="draw-deck-btn"
           class:deck-ready={isMyTurn && !isDrawing}
@@ -213,6 +222,13 @@
       </div>
     {:else}
       <div class="empty-hand">
+        {#if lastDrawnCard}
+          <div class="last-played-banner" data-testid="last-played-card-banner">
+            <span class="last-played-tag">LAST CARD ({(lastDrawerColor || 'PREV').toUpperCase()})</span>
+            <strong class="last-played-name">{lastDrawnCard.name}</strong>
+            <span class="last-played-desc">— {lastDrawnCard.description}</span>
+          </div>
+        {/if}
         <div class="card-placeholder">
           <span class="placeholder-title">{isMyTurn ? 'READY TO DRAW' : 'OPPONENT TURN'}</span>
           <span class="placeholder-sub">
@@ -249,6 +265,43 @@
   /* Draw Card Button */
   .draw-card-slot {
     width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .last-played-banner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 5px 10px;
+    border-radius: 4px;
+    background-color: var(--bg-lowest);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .last-played-tag {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background-color: rgba(245, 158, 11, 0.14);
+    color: var(--accent-gold-bright);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+  }
+
+  .last-played-name {
+    color: var(--text-main);
+    font-weight: 700;
+  }
+
+  .last-played-desc {
+    color: var(--text-muted);
   }
 
   .draw-deck-btn {

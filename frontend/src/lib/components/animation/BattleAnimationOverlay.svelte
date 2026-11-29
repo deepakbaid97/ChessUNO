@@ -111,17 +111,17 @@
     flashActive = false;
     sparks = [];
 
-    // Step 2: Charge & Anticipation (300ms)
+    // Step 2: Charge & Anticipation (180ms)
     timeouts.push(
       setTimeout(() => {
         stagePhase = 'charge';
         attackerAnimation = 'walk';
         attackerExpression = 'angry';
         defenderExpression = 'scared';
-      }, 300)
+      }, 180)
     );
 
-    // Step 3: Attack Strike & Impact (580ms)
+    // Step 3: Attack Strike & Impact (360ms)
     timeouts.push(
       setTimeout(() => {
         stagePhase = 'clash';
@@ -131,10 +131,10 @@
         shakeActive = true;
         flashActive = true;
         sparks = generateSparks();
-      }, 580)
+      }, 360)
     );
 
-    // Step 4: Outcome - Knockback, Defender Falls, Attacker Victorious (860ms)
+    // Step 4: Outcome - Knockback, Defender Falls, Attacker Victorious (580ms)
     timeouts.push(
       setTimeout(() => {
         stagePhase = 'reaction';
@@ -144,21 +144,21 @@
         attackerExpression = 'happy';
         defenderAnimation = 'death';
         defenderExpression = 'scared';
-      }, 860)
+      }, 580)
     );
 
-    // Step 5: Readability Hold & Exit Transition (1500ms)
+    // Step 5: Readability Hold & Exit Transition (980ms)
     timeouts.push(
       setTimeout(() => {
         stagePhase = 'exit';
-      }, 1500)
+      }, 980)
     );
 
-    // Step 6: Dismiss / Next Queue Event (1680ms)
+    // Step 6: Dismiss / Next Queue Event (1120ms)
     timeouts.push(
       setTimeout(() => {
         handleDismiss();
-      }, 1680)
+      }, 1120)
     );
   }
 

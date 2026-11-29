@@ -470,51 +470,55 @@
       </PlayerInfo>
     </div>
 
-    <!-- Command Panel: Coach Banner + Target Selector + Card Dock + Match Log -->
+    <!-- Command Panel: Unified Tactical Turn Console + Match Log -->
     <aside class="area-command">
-      <TurnCoachBanner
-        {coachGuide}
-        inCheck={!!storeState?.inCheck}
-        {isGameOver}
-        activeCardName={storeState?.activeCard?.name}
-        {isMyTurn}
-        turnPhase={storeState?.turnPhase || 'DrawPhase'}
-        remainingMoves={storeState?.remainingMoves || 0}
-        remainingRevivals={storeState?.remainingRevivals || 0}
-        canSwap={!!storeState?.canSwap}
-      />
-
-      {#if activeAbilityMode !== 'none'}
-        <CardTargetSelector
-          mode={activeAbilityMode}
-          playerColor={storeState?.assignedColor || 'White'}
-          reserves={myReserves}
-          selectedPieceType={selectedRevivalPiece}
-          {firstSwapSquare}
-          {secondSwapSquare}
-          on:selectReservePiece={(e) => { selectedRevivalPiece = e.detail.pieceType; }}
-          on:cancel={handleCancelAbility}
+      <div class="tactical-turn-console" data-testid="tactical-turn-console">
+        <TurnCoachBanner
+          {coachGuide}
+          inCheck={!!storeState?.inCheck}
+          {isGameOver}
+          activeCardName={storeState?.activeCard?.name}
+          {isMyTurn}
+          turnPhase={storeState?.turnPhase || 'DrawPhase'}
+          remainingMoves={storeState?.remainingMoves || 0}
+          remainingRevivals={storeState?.remainingRevivals || 0}
+          canSwap={!!storeState?.canSwap}
         />
-      {/if}
 
-      <CardHand
-        activeCard={storeState?.activeCard || null}
-        turnPhase={storeState?.turnPhase || 'DrawPhase'}
-        {isMyTurn}
-        isDrawing={isSubmitting}
-        remainingMoves={storeState?.remainingMoves || 0}
-        remainingRevivals={storeState?.remainingRevivals || 0}
-        canSwap={!!storeState?.canSwap}
-        availableChoices={storeState?.availableChoices || []}
-        remainingDeckCount={storeState?.remainingDeckCount || 0}
-        {activeAbilityMode}
-        reserveCount={myReserves.length}
-        on:drawCard={() => dispatch('drawCard')}
-        on:endTurn={() => dispatch('endTurn')}
-        on:submitChoice={(e) => dispatch('submitChoice', e.detail)}
-        on:activateSwap={handleActivateSwap}
-        on:activateRevival={handleActivateRevival}
-      />
+        {#if activeAbilityMode !== 'none'}
+          <CardTargetSelector
+            mode={activeAbilityMode}
+            playerColor={storeState?.assignedColor || 'White'}
+            reserves={myReserves}
+            selectedPieceType={selectedRevivalPiece}
+            {firstSwapSquare}
+            {secondSwapSquare}
+            on:selectReservePiece={(e) => { selectedRevivalPiece = e.detail.pieceType; }}
+            on:cancel={handleCancelAbility}
+          />
+        {/if}
+
+        <CardHand
+          activeCard={storeState?.activeCard || null}
+          turnPhase={storeState?.turnPhase || 'DrawPhase'}
+          {isMyTurn}
+          isDrawing={isSubmitting}
+          remainingMoves={storeState?.remainingMoves || 0}
+          remainingRevivals={storeState?.remainingRevivals || 0}
+          canSwap={!!storeState?.canSwap}
+          availableChoices={storeState?.availableChoices || []}
+          remainingDeckCount={storeState?.remainingDeckCount || 0}
+          {activeAbilityMode}
+          reserveCount={myReserves.length}
+          lastDrawnCard={storeState?.lastDrawnCard || null}
+          lastDrawerColor={storeState?.lastDrawerColor || null}
+          on:drawCard={() => dispatch('drawCard')}
+          on:endTurn={() => dispatch('endTurn')}
+          on:submitChoice={(e) => dispatch('submitChoice', e.detail)}
+          on:activateSwap={handleActivateSwap}
+          on:activateRevival={handleActivateRevival}
+        />
+      </div>
 
       <GameHistory logs={storeState?.logs || []} />
     </aside>
@@ -638,8 +642,49 @@
     grid-area: command;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     width: 100%;
+  }
+
+  .tactical-turn-console {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+  }
+
+  .tactical-turn-console :global(.coach-banner) {
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 4px solid var(--border-strong);
+    border-radius: 0;
+  }
+
+  .tactical-turn-console :global(.coach-banner.tone-your-turn) {
+    border-left-color: var(--accent-gold);
+  }
+
+  .tactical-turn-console :global(.coach-banner.tone-ability) {
+    border-left-color: var(--accent-green);
+  }
+
+  .tactical-turn-console :global(.coach-banner.tone-check) {
+    border-left-color: var(--accent-red);
+  }
+
+  .tactical-turn-console :global(.target-selector) {
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0;
+  }
+
+  .tactical-turn-console :global(.card-hand-container) {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .player-actions-cluster {

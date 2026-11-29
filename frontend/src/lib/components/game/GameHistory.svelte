@@ -4,7 +4,23 @@
 
   let isMobileExpanded = false;
 
-  $: displayLogs = logs.slice(0, maxItems);
+  function isGameplayEvent(entry: string): boolean {
+    if (!entry) return false;
+    if (
+      entry.includes('[WebRTC]') ||
+      entry.includes('[P2P]') ||
+      entry.includes('Game state snapshot loaded')
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  function formatCleanEntry(entry: string): string {
+    return entry.replace(/^\[[^\]]+\]\s*/, '');
+  }
+
+  $: displayLogs = logs.filter(isGameplayEvent).slice(0, maxItems).map(formatCleanEntry);
   $: latestLog = displayLogs[0] || 'Match started. Awaiting opening draw.';
 </script>
 
@@ -12,7 +28,7 @@
   <div class="history-header">
     <div class="header-left">
       <h4>Match Log</h4>
-      <span class="event-count">{logs.length}</span>
+      <span class="event-count">{displayLogs.length}</span>
     </div>
 
     <div class="latest-ticker">
