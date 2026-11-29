@@ -72,35 +72,37 @@ public class MatchmakingService : IMatchmakingService
             throw new InvalidOperationException("Failed to pair players into matched game session.");
         }
 
-        var (joinedSession, blackPlayer) = joinResult.Value;
-        var whitePlayer = joinedSession.PlayerWhite!;
+        var (joinedSession, secondPlayer) = joinResult.Value;
+        var firstPlayer = (secondPlayer.Color == ChessUno.Core.Domain.Common.PlayerColor.White
+            ? joinedSession.PlayerBlack
+            : joinedSession.PlayerWhite)!;
 
-        var whiteCredentials = new MatchedPlayerCredentials(
+        var waitingCredentials = new MatchedPlayerCredentials(
             GameId: joinedSession.GameId,
             InvitationToken: rawInviteToken,
-            PlayerId: whitePlayer.PlayerId.ToString(),
-            PlayerToken: whitePlayer.SecretToken ?? string.Empty,
-            AssignedColor: whitePlayer.Color.ToString(),
-            OpponentName: blackPlayer.PlayerName,
+            PlayerId: firstPlayer.PlayerId.ToString(),
+            PlayerToken: firstPlayer.SecretToken ?? string.Empty,
+            AssignedColor: firstPlayer.Color.ToString(),
+            OpponentName: secondPlayer.PlayerName,
             Rules: effectiveRules
         );
 
-        var blackCredentials = new MatchedPlayerCredentials(
+        var incomingCredentials = new MatchedPlayerCredentials(
             GameId: joinedSession.GameId,
             InvitationToken: rawInviteToken,
-            PlayerId: blackPlayer.PlayerId.ToString(),
-            PlayerToken: blackPlayer.SecretToken ?? string.Empty,
-            AssignedColor: blackPlayer.Color.ToString(),
-            OpponentName: whitePlayer.PlayerName,
+            PlayerId: secondPlayer.PlayerId.ToString(),
+            PlayerToken: secondPlayer.SecretToken ?? string.Empty,
+            AssignedColor: secondPlayer.Color.ToString(),
+            OpponentName: firstPlayer.PlayerName,
             Rules: effectiveRules
         );
 
-        waitingTicket.MatchResult = whiteCredentials;
-        incomingTicket.MatchResult = blackCredentials;
+        waitingTicket.MatchResult = waitingCredentials;
+        incomingTicket.MatchResult = incomingCredentials;
 
         // Notify both tickets asynchronously via IMatchmakingNotifier (e.g. SignalR group)
-        await _notifier.NotifyMatchFoundAsync(waitingTicket.TicketId, whiteCredentials);
-        await _notifier.NotifyMatchFoundAsync(incomingTicket.TicketId, blackCredentials);
+        await _notifier.NotifyMatchFoundAsync(waitingTicket.TicketId, waitingCredentials);
+        await _notifier.NotifyMatchFoundAsync(incomingTicket.TicketId, incomingCredentials);
 
         return incomingTicket;
     }

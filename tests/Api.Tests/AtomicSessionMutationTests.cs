@@ -82,7 +82,7 @@ public class AtomicSessionMutationTests : IAsyncLifetime
         // Retrieve the session from memory: it MUST be rolled back
         var rolledBackSession = await faultyRepo.GetByIdAsync(session.GameId);
         Assert.NotNull(rolledBackSession);
-        Assert.Null(rolledBackSession.PlayerBlack);
+        Assert.False(rolledBackSession.IsFull);
         Assert.Equal(SessionStatus.WaitingForPlayer, rolledBackSession.Status);
         Assert.Equal(initialRevision, rolledBackSession.GameRevision);
     }
@@ -93,7 +93,7 @@ public class AtomicSessionMutationTests : IAsyncLifetime
         var repo = new PostgreSqlGameSessionRepository(_options);
         var session = await repo.CreateSessionAsync("Alice", seed: 42);
         var initialRevision = session.GameRevision;
-        var playerToken = session.PlayerWhite!.SecretToken!;
+        var playerToken = session.GetCreatorOrFirstPlayer()!.SecretToken!;
 
         var faultyOptions = new DbContextOptionsBuilder<ChessUnoDbContext>()
             .UseNpgsql("Host=localhost;Port=5432;Database=chessuno_nonexistent_faulty_db;Username=postgres;Password=secret;")
@@ -133,6 +133,7 @@ public class AtomicSessionMutationTests : IAsyncLifetime
         var entity = await db.Sessions.FirstOrDefaultAsync(s => s.GameId == session.GameId);
         Assert.NotNull(entity);
         Assert.Equal(SessionStatus.Ready, entity.Status);
+        Assert.NotNull(entity.PlayerWhiteId);
         Assert.NotNull(entity.PlayerBlackId);
     }
 }

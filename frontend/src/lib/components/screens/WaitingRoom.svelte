@@ -71,11 +71,15 @@
       </div>
       <div class="info-row">
         <span>Your Color</span>
-        <strong class="color-tag white">{assignedColor} (First Turn)</strong>
+        <strong class="color-tag {assignedColor.toLowerCase()}">
+          {assignedColor} {assignedColor === 'White' ? '(First Turn)' : '(Second Turn)'}
+        </strong>
       </div>
       <div class="info-row">
         <span>Opponent Color</span>
-        <strong class="color-tag black">Black</strong>
+        <strong class="color-tag {assignedColor === 'White' ? 'black' : 'white'}">
+          {assignedColor === 'White' ? 'Black' : 'White'}
+        </strong>
       </div>
       <div class="info-row">
         <span>Session Token</span>

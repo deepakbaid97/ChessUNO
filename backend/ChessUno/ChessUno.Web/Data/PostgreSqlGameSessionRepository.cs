@@ -108,16 +108,17 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
 
     private ChessUnoDbContext CreateContext() => _dbContextFactory.CreateDbContext();
 
-    public async Task<GameSession> CreateSessionAsync(string creatorName, int? seed = null)
+    public async Task<GameSession> CreateSessionAsync(string creatorName, int? seed = null, PlayerColor? creatorColor = null)
     {
         var gameId = Guid.NewGuid();
         var invitationToken = GameSession.GenerateSecureToken(16);
         var creatorToken = GameSession.GenerateSecureToken(24);
+        var assignedColor = creatorColor ?? GameSession.PickRandomColor(seed);
 
         var creator = PlayerSession.Create(
             playerId: Guid.NewGuid(),
             playerName: string.IsNullOrWhiteSpace(creatorName) ? "Player 1" : creatorName,
-            color: PlayerColor.White,
+            color: assignedColor,
             secretToken: creatorToken,
             isConnected: false
         );
@@ -139,10 +140,14 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
             GameId = session.GameId,
             InvitationTokenHash = session.InvitationTokenHash,
             Status = session.Status,
-            PlayerWhiteId = creator.PlayerId,
-            PlayerWhiteName = creator.PlayerName,
-            PlayerWhiteTokenHash = creator.TokenHash,
+            PlayerWhiteId = session.PlayerWhite?.PlayerId,
+            PlayerWhiteName = session.PlayerWhite?.PlayerName,
+            PlayerWhiteTokenHash = session.PlayerWhite?.TokenHash,
             PlayerWhiteConnected = false,
+            PlayerBlackId = session.PlayerBlack?.PlayerId,
+            PlayerBlackName = session.PlayerBlack?.PlayerName,
+            PlayerBlackTokenHash = session.PlayerBlack?.TokenHash,
+            PlayerBlackConnected = false,
             BoardFen = session.EngineController.ChessState.Fen,
             GameRevision = session.GameRevision,
             CreatedAt = session.CreatedAt,
@@ -251,19 +256,20 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
         await session.SessionLock.WaitAsync();
         try
         {
-            if (session.Status != SessionStatus.WaitingForPlayer || session.PlayerBlack != null)
+            if (session.Status != SessionStatus.WaitingForPlayer || session.IsFull)
             {
                 return null;
             }
 
             var previousSnapshotJson = CreateSnapshotJson(session);
 
-            var blackToken = GameSession.GenerateSecureToken(24);
+            var joinerColor = session.PlayerWhite == null ? PlayerColor.White : PlayerColor.Black;
+            var joinerToken = GameSession.GenerateSecureToken(24);
             var opponent = PlayerSession.Create(
                 playerId: Guid.NewGuid(),
                 playerName: string.IsNullOrWhiteSpace(playerName) ? "Player 2" : playerName,
-                color: PlayerColor.Black,
-                secretToken: blackToken,
+                color: joinerColor,
+                secretToken: joinerToken,
                 isConnected: false
             );
 
@@ -272,7 +278,7 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
             {
                 await using var tx = await db.Database.BeginTransactionAsync();
                 var entity = await db.Sessions.FirstOrDefaultAsync(s => s.GameId == session.GameId);
-                if (entity == null || entity.Status != SessionStatus.WaitingForPlayer || entity.PlayerBlackId != null)
+                if (entity == null || entity.Status != SessionStatus.WaitingForPlayer || (entity.PlayerWhiteId != null && entity.PlayerBlackId != null))
                 {
                     await tx.RollbackAsync();
                     return null;
@@ -286,15 +292,31 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
                 }
 
                 var newRevision = session.GameRevision + 1;
-                session.PlayerBlack = opponent;
+                if (joinerColor == PlayerColor.White)
+                {
+                    session.PlayerWhite = opponent;
+                }
+                else
+                {
+                    session.PlayerBlack = opponent;
+                }
                 session.Status = SessionStatus.Ready;
                 session.GameRevision = newRevision;
 
                 var snapshotJson = CreateSnapshotJson(session);
 
-                entity.PlayerBlackId = opponent.PlayerId;
-                entity.PlayerBlackName = opponent.PlayerName;
-                entity.PlayerBlackTokenHash = opponent.TokenHash;
+                if (joinerColor == PlayerColor.White)
+                {
+                    entity.PlayerWhiteId = opponent.PlayerId;
+                    entity.PlayerWhiteName = opponent.PlayerName;
+                    entity.PlayerWhiteTokenHash = opponent.TokenHash;
+                }
+                else
+                {
+                    entity.PlayerBlackId = opponent.PlayerId;
+                    entity.PlayerBlackName = opponent.PlayerName;
+                    entity.PlayerBlackTokenHash = opponent.TokenHash;
+                }
                 entity.Status = session.Status;
                 entity.GameRevision = newRevision;
                 entity.UpdatedAt = DateTimeOffset.UtcNow;
@@ -731,6 +753,7 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
         target.EngineController = restored.EngineController;
         target.Status = restored.Status;
         target.GameRevision = restored.GameRevision;
+        target.PlayerWhite = restored.PlayerWhite;
         target.PlayerBlack = restored.PlayerBlack;
     }
 
@@ -909,10 +932,11 @@ public class PostgreSqlGameSessionRepository : IGameSessionRepository
         var session = new GameSession(
             snapshot.GameId,
             snapshot.InvitationTokenHash,
-            snapshot.PlayerWhite!,
+            snapshot.PlayerWhite ?? snapshot.PlayerBlack,
             controller
         )
         {
+            PlayerWhite = snapshot.PlayerWhite,
             PlayerBlack = snapshot.PlayerBlack,
             Status = snapshot.Status,
             CreatedAt = snapshot.CreatedAt,

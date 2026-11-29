@@ -66,7 +66,12 @@
     hasTrackedGameOver = false;
   }
 
-  $: if (currentView === 'WAITING' && ($gameStore.status === 'Ready' || $gameStore.status === 'InProgress' || !!$gameStore.playerBlackName)) {
+  $: if (
+    currentView === 'WAITING' &&
+    ($gameStore.status === 'Ready' ||
+      $gameStore.status === 'InProgress' ||
+      (!!$gameStore.playerWhiteName && !!$gameStore.playerBlackName))
+  ) {
     currentView = 'GAME';
   }
 
@@ -77,7 +82,8 @@
         try {
           if (storeState.gameId) {
             const session = await apiService.getGameSession(storeState.gameId);
-            if (session.playerBlackName || session.status === 'Ready' || session.status === 'InProgress' || session.status === 'Active') {
+            const bothPlayersJoined = !!session.playerWhiteName && !!session.playerBlackName;
+            if (bothPlayersJoined || session.status === 'Ready' || session.status === 'InProgress' || session.status === 'Active') {
               if (storeState.gameId && storeState.playerToken) {
                 await signalRService.joinGameRoom(storeState.gameId, storeState.playerToken);
               }

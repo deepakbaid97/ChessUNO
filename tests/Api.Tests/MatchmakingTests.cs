@@ -48,16 +48,20 @@ public class MatchmakingTests
         Assert.NotNull(updatedTicket1.MatchResult);
 
         Assert.Equal(updatedTicket1.MatchResult!.GameId, ticket2.MatchResult!.GameId);
-        Assert.Equal("White", updatedTicket1.MatchResult.AssignedColor);
+        Assert.NotEqual(updatedTicket1.MatchResult.AssignedColor, ticket2.MatchResult.AssignedColor);
+        Assert.Contains(updatedTicket1.MatchResult.AssignedColor, new[] { "White", "Black" });
+        Assert.Contains(ticket2.MatchResult.AssignedColor, new[] { "White", "Black" });
         Assert.Equal("Bob", updatedTicket1.MatchResult.OpponentName);
-        Assert.Equal("Black", ticket2.MatchResult.AssignedColor);
         Assert.Equal("Alice", ticket2.MatchResult.OpponentName);
 
         var gameSession = await repo.GetByIdAsync(ticket2.MatchResult.GameId);
         Assert.NotNull(gameSession);
         Assert.Equal(SessionStatus.Ready, gameSession!.Status);
-        Assert.True(gameSession.AuthenticatePlayer(updatedTicket1.MatchResult.PlayerToken, ChessUno.Core.Domain.Common.PlayerColor.White));
-        Assert.True(gameSession.AuthenticatePlayer(ticket2.MatchResult.PlayerToken, ChessUno.Core.Domain.Common.PlayerColor.Black));
+
+        var p1Color = Enum.Parse<ChessUno.Core.Domain.Common.PlayerColor>(updatedTicket1.MatchResult.AssignedColor);
+        var p2Color = Enum.Parse<ChessUno.Core.Domain.Common.PlayerColor>(ticket2.MatchResult.AssignedColor);
+        Assert.True(gameSession.AuthenticatePlayer(updatedTicket1.MatchResult.PlayerToken, p1Color));
+        Assert.True(gameSession.AuthenticatePlayer(ticket2.MatchResult.PlayerToken, p2Color));
     }
 
     [Fact]
@@ -135,15 +139,15 @@ public class MatchmakingTests
         Assert.NotNull(dto2);
         Assert.Equal("Matched", dto2!.Status);
         Assert.NotNull(dto2.MatchResult);
-        Assert.Equal("Black", dto2.MatchResult!.AssignedColor);
+        Assert.Contains(dto2.MatchResult!.AssignedColor, new[] { "White", "Black" });
 
-        // 3. Player 1 checks status -> sees Matched as White
+        // 3. Player 1 checks status -> sees Matched with opposite color
         var statusRes1 = await client.GetAsync($"/api/matchmaking/status/{dto1.TicketId}");
         Assert.Equal(HttpStatusCode.OK, statusRes1.StatusCode);
         var statusDto1 = await statusRes1.Content.ReadFromJsonAsync<MatchmakingTicketResponseDto>();
         Assert.NotNull(statusDto1);
         Assert.Equal("Matched", statusDto1!.Status);
-        Assert.Equal("White", statusDto1.MatchResult!.AssignedColor);
+        Assert.NotEqual(dto2.MatchResult.AssignedColor, statusDto1.MatchResult!.AssignedColor);
         Assert.Equal(dto2.MatchResult.GameId, statusDto1.MatchResult.GameId);
     }
 }

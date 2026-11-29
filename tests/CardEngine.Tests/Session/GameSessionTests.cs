@@ -193,8 +193,10 @@ public class GameSessionTests
         Assert.NotNull(restored);
         Assert.Equal(session.GameId, restored.GameId);
         Assert.Equal(session.InvitationTokenHash, restored.InvitationTokenHash);
-        Assert.Equal(session.PlayerWhite!.TokenHash, restored.PlayerWhite!.TokenHash);
-        Assert.True(restored.AuthenticatePlayer(session.PlayerWhite!.SecretToken!, PlayerColor.White));
+        var origCreator = session.GetCreatorOrFirstPlayer()!;
+        var restoredCreator = restored.GetCreatorOrFirstPlayer()!;
+        Assert.Equal(origCreator.TokenHash, restoredCreator.TokenHash);
+        Assert.True(restored.AuthenticatePlayer(origCreator.SecretToken!, origCreator.Color));
         Assert.Equal(session.EngineController.ChessState.Fen, restored.EngineController.ChessState.Fen);
         Assert.Equal(session.EngineController.DeckManager.RemainingCount, restored.EngineController.DeckManager.RemainingCount);
         Assert.Equal(session.EngineController.DeckManager.DiscardCount, restored.EngineController.DeckManager.DiscardCount);
@@ -205,9 +207,10 @@ public class GameSessionTests
     {
         var repo = new InMemoryGameSessionRepository();
         var session = await repo.CreateSessionAsync("Alice");
+        var creator = session.GetCreatorOrFirstPlayer()!;
 
         // Cancel session
-        var cancelSuccess = await repo.CancelSessionAsync(session.GameId, session.PlayerWhite!.SecretToken);
+        var cancelSuccess = await repo.CancelSessionAsync(session.GameId, creator.SecretToken!);
         Assert.True(cancelSuccess);
         Assert.Equal(SessionStatus.Cancelled, session.Status);
 

@@ -76,10 +76,10 @@
   <div class="modes-grid">
     <div class="mode-card panel">
       <div class="mode-header">
-        <span class="mode-tag white-tag">White • Host</span>
+        <span class="mode-tag white-tag">Random Color • Host</span>
         <h3>Create Match</h3>
       </div>
-      <p class="mode-desc">Start a new game session as White and generate an invitation link for your opponent.</p>
+      <p class="mode-desc">Start a new game session with a randomly assigned color and share an invite link or QR code.</p>
 
       <div class="form-group">
         <label for="create-name">Player Name</label>
@@ -109,10 +109,10 @@
 
     <div class="mode-card panel">
       <div class="mode-header">
-        <span class="mode-tag black-tag">Black • Challenger</span>
+        <span class="mode-tag black-tag">Invite Link • Challenger</span>
         <h3>Join Match</h3>
       </div>
-      <p class="mode-desc">Paste an invitation link or token from a host to join their board as Black.</p>
+      <p class="mode-desc">Paste an invitation link or token from a host to join their board.</p>
 
       <div class="form-group">
         <label for="join-name">Player Name</label>
