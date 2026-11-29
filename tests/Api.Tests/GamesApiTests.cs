@@ -34,12 +34,12 @@ public class GamesApiTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.False(string.IsNullOrWhiteSpace(content.InvitationToken));
         Assert.False(string.IsNullOrWhiteSpace(content.InvitationUrl));
         Assert.False(string.IsNullOrWhiteSpace(content.PlayerToken));
-        Assert.Equal("White", content.AssignedColor);
+        Assert.Contains(content.AssignedColor, new[] { "White", "Black" });
         Assert.Equal("WaitingForPlayer", content.Status);
     }
 
     [Fact]
-    public async Task JoinGame_WithValidToken_AssignsBlackAndSetsStatusToReady()
+    public async Task JoinGame_WithValidToken_AssignsOppositeColorAndSetsStatusToReady()
     {
         // 1. Create Game
         var createResponse = await _client.PostAsJsonAsync("/api/games", new { PlayerName = "Alice" });
@@ -57,7 +57,8 @@ public class GamesApiTests : IClassFixture<WebApplicationFactory<Program>>
         var joined = await joinResponse.Content.ReadFromJsonAsync<JoinGameResponse>();
         Assert.NotNull(joined);
         Assert.Equal(created.GameId, joined.GameId);
-        Assert.Equal("Black", joined.AssignedColor);
+        var expectedJoinerColor = created.AssignedColor == "White" ? "Black" : "White";
+        Assert.Equal(expectedJoinerColor, joined.AssignedColor);
         Assert.False(string.IsNullOrWhiteSpace(joined.PlayerToken));
         Assert.Equal("Ready", joined.Status);
     }
@@ -110,8 +111,16 @@ public class GamesApiTests : IClassFixture<WebApplicationFactory<Program>>
         var session = await getResponse.Content.ReadFromJsonAsync<GameSessionViewResponse>();
         Assert.NotNull(session);
         Assert.Equal(created.GameId, session.GameId);
-        Assert.Equal("Alice", session.PlayerWhiteName);
-        Assert.Null(session.PlayerBlackName);
+        if (created.AssignedColor == "White")
+        {
+            Assert.Equal("Alice", session.PlayerWhiteName);
+            Assert.Null(session.PlayerBlackName);
+        }
+        else
+        {
+            Assert.Equal("Alice", session.PlayerBlackName);
+            Assert.Null(session.PlayerWhiteName);
+        }
         Assert.Equal("WaitingForPlayer", session.Status);
     }
 
@@ -128,8 +137,27 @@ public class GamesApiTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.NotNull(inviteInfo);
         Assert.Equal(created.GameId, inviteInfo.GameId);
         Assert.Equal("Alice", inviteInfo.CreatorName);
-        Assert.Equal("Black", inviteInfo.AssignedColor);
+        var expectedJoinerColor = created.AssignedColor == "White" ? "Black" : "White";
+        Assert.Equal(expectedJoinerColor, inviteInfo.AssignedColor);
         Assert.Equal("WaitingForPlayer", inviteInfo.Status);
+    }
+
+    [Fact]
+    public async Task CreateGame_RandomizesCreatorColor_AcrossMultipleSessions()
+    {
+        bool sawWhite = false;
+        bool sawBlack = false;
+
+        for (int i = 0; i < 30 && (!sawWhite || !sawBlack); i++)
+        {
+            var res = await _client.PostAsJsonAsync("/api/games", new { PlayerName = $"Host_{i}" });
+            var dto = await res.Content.ReadFromJsonAsync<CreateGameResponse>();
+            if (dto!.AssignedColor == "White") sawWhite = true;
+            if (dto.AssignedColor == "Black") sawBlack = true;
+        }
+
+        Assert.True(sawWhite, "Expected at least one game where creator was assigned White.");
+        Assert.True(sawBlack, "Expected at least one game where creator was assigned Black.");
     }
 
     [Fact]

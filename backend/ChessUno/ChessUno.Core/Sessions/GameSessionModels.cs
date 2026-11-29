@@ -159,7 +159,7 @@ public class GameSession
     public GameSession(
         Guid gameId,
         string invitationTokenHash,
-        PlayerSession creator,
+        PlayerSession? creator,
         TurnController engineController,
         TimeSpan? lifetime = null,
         string? rawInvitationToken = null)
@@ -167,12 +167,34 @@ public class GameSession
         GameId = gameId;
         InvitationTokenHash = invitationTokenHash;
         InvitationToken = rawInvitationToken;
-        PlayerWhite = creator;
+        if (creator != null)
+        {
+            if (creator.Color == PlayerColor.White)
+            {
+                PlayerWhite = creator;
+            }
+            else
+            {
+                PlayerBlack = creator;
+            }
+        }
         EngineController = engineController;
         Status = SessionStatus.WaitingForPlayer;
         CreatedAt = DateTimeOffset.UtcNow;
         ExpiresAt = CreatedAt.Add(lifetime ?? TimeSpan.FromHours(24));
         GameRevision = 1;
+    }
+
+    public PlayerSession? GetCreatorOrFirstPlayer() => PlayerWhite ?? PlayerBlack;
+
+    public bool IsFull => PlayerWhite != null && PlayerBlack != null;
+
+    public static PlayerColor PickRandomColor(int? seed = null)
+    {
+        int bit = seed.HasValue
+            ? new Random(seed.Value).Next(2)
+            : RandomNumberGenerator.GetInt32(2);
+        return bit == 0 ? PlayerColor.White : PlayerColor.Black;
     }
 
     public bool AuthenticatePlayer(string token, PlayerColor color)

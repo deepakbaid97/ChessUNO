@@ -3,6 +3,7 @@
   import { get } from 'svelte/store';
   import { buildInvitationUrl } from './lib/config/apiConfig';
   import { GameApiService } from './lib/services/gameApiService';
+  import { MatchmakingApiService } from './lib/services/matchmaking/matchmakingService';
   import { SignalRService } from './lib/services/signalrService';
   import { WebRtcService } from './lib/services/webrtcService';
   import { gameStore } from './lib/stores/gameStore';
@@ -12,26 +13,34 @@
   import { setupSignalRListeners } from './lib/services/sessionCoordinator';
   import * as gameActions from './lib/services/gameActions';
   import { trackScreen, trackGameEvent } from './lib/services/analytics';
-  import type { PieceType } from './lib/types/game';
+  import type { PieceType, MatchedPlayerCredentials } from './lib/types/game';
 
   import HomeScreen from './lib/components/screens/HomeScreen.svelte';
   import WaitingRoom from './lib/components/screens/WaitingRoom.svelte';
   import JoinGameScreen from './lib/components/screens/JoinGameScreen.svelte';
+  import MatchmakingQueueScreen from './lib/components/screens/MatchmakingQueueScreen.svelte';
   import GameArena from './lib/components/screens/GameArena.svelte';
 
   const apiService = new GameApiService();
+  const matchmakingService = new MatchmakingApiService();
   const signalRService = new SignalRService();
   let webrtcService: WebRtcService;
 
-  type AppView = 'LOBBY' | 'WAITING' | 'JOIN' | 'GAME';
+  type AppView = 'LOBBY' | 'WAITING' | 'JOIN' | 'MATCHMAKING' | 'GAME';
   let currentView: AppView = 'LOBBY';
 
   let directJoinToken = '';
   let customSeed: number | undefined = undefined;
   let isCreating = false;
+  let isFindingMatch = false;
   let isSubmitting = false;
   let isRestoringSession = false;
   let errorMessage = '';
+  let activeTicketId = '';
+  let activeQueuePlayerName = '';
+  let activeBestOf = 1;
+  let activeMoveTimeLimit: number | null = null;
+  let isHandlingMatchFound = false;
 
   let storeState = $gameStore;
   let connState = $connectionStore;
@@ -57,7 +66,12 @@
     hasTrackedGameOver = false;
   }
 
-  $: if (currentView === 'WAITING' && ($gameStore.status === 'Ready' || $gameStore.status === 'InProgress' || !!$gameStore.playerBlackName)) {
+  $: if (
+    currentView === 'WAITING' &&
+    ($gameStore.status === 'Ready' ||
+      $gameStore.status === 'InProgress' ||
+      (!!$gameStore.playerWhiteName && !!$gameStore.playerBlackName))
+  ) {
     currentView = 'GAME';
   }
 
@@ -68,7 +82,8 @@
         try {
           if (storeState.gameId) {
             const session = await apiService.getGameSession(storeState.gameId);
-            if (session.playerBlackName || session.status === 'Ready' || session.status === 'InProgress' || session.status === 'Active') {
+            const bothPlayersJoined = !!session.playerWhiteName && !!session.playerBlackName;
+            if (bothPlayersJoined || session.status === 'Ready' || session.status === 'InProgress' || session.status === 'Active') {
               if (storeState.gameId && storeState.playerToken) {
                 await signalRService.joinGameRoom(storeState.gameId, storeState.playerToken);
               }
@@ -82,6 +97,27 @@
     if (waitingPollTimer) {
       clearInterval(waitingPollTimer);
       waitingPollTimer = null;
+    }
+  }
+
+  let matchmakingPollTimer: any = null;
+  $: if (currentView === 'MATCHMAKING' && activeTicketId) {
+    if (!matchmakingPollTimer) {
+      matchmakingPollTimer = setInterval(async () => {
+        try {
+          if (activeTicketId && !isHandlingMatchFound) {
+            const ticket = await matchmakingService.getStatus(activeTicketId);
+            if (ticket.status === 'Matched' && ticket.matchResult) {
+              await launchMatchedGame(activeQueuePlayerName, ticket.matchResult);
+            }
+          }
+        } catch {}
+      }, 1000);
+    }
+  } else {
+    if (matchmakingPollTimer) {
+      clearInterval(matchmakingPollTimer);
+      matchmakingPollTimer = null;
     }
   }
 
@@ -149,6 +185,12 @@
       },
       onClearSubmitting: () => {
         isSubmitting = false;
+      }
+    });
+
+    signalRService.onMatchFound(async (data) => {
+      if (activeTicketId && data.ticketId === activeTicketId && !isHandlingMatchFound) {
+        await launchMatchedGame(activeQueuePlayerName, data);
       }
     });
 
@@ -298,6 +340,102 @@
       errorMessage = err.message || 'Failed to join match.';
       showToast(errorMessage, 'error');
     }
+  }
+
+  async function launchMatchedGame(playerName: string, matchResult: MatchedPlayerCredentials) {
+    if (isHandlingMatchFound) return;
+    isHandlingMatchFound = true;
+    try {
+      const prevTicketId = activeTicketId;
+      activeTicketId = '';
+
+      if (prevTicketId) {
+        await signalRService.unsubscribeMatchmakingTicket(prevTicketId).catch(() => {});
+      }
+
+      const effectiveInviteUrl = buildInvitationUrl(matchResult.invitationToken);
+      const sessionPayload = {
+        gameId: matchResult.gameId,
+        playerToken: matchResult.playerToken,
+        assignedColor: matchResult.assignedColor,
+        playerName,
+        invitationUrl: effectiveInviteUrl,
+        invitationToken: matchResult.invitationToken
+      };
+
+      gameStore.setPlayerSession(sessionPayload);
+      sessionStorage.setItem('chess_uno_session', JSON.stringify(sessionPayload));
+
+      await signalRService.connect();
+      connectionStore.setSignalR('Connected');
+      await signalRService.joinGameRoom(matchResult.gameId, matchResult.playerToken);
+
+      syncWebRtcSession(matchResult.assignedColor === 'White');
+      trackGameEvent('matchmaking_paired', {
+        assigned_color: matchResult.assignedColor
+      });
+
+      currentView = 'GAME';
+      showToast(`Match found! Playing as ${matchResult.assignedColor} vs ${matchResult.opponentName}.`, 'success');
+    } catch (err: any) {
+      errorMessage = err.message || 'Failed to connect to matched game.';
+      showToast(errorMessage, 'error');
+      currentView = 'LOBBY';
+    } finally {
+      isHandlingMatchFound = false;
+    }
+  }
+
+  async function handleQuickPlay(
+    event: CustomEvent<{ playerName: string; bestOf?: number; moveTimeLimitSeconds?: number | null; seed?: number }>
+  ) {
+    isFindingMatch = true;
+    errorMessage = '';
+    isHandlingMatchFound = false;
+    try {
+      const { playerName, bestOf, moveTimeLimitSeconds, seed } = event.detail;
+      activeQueuePlayerName = playerName;
+      activeBestOf = bestOf ?? 1;
+      activeMoveTimeLimit = moveTimeLimitSeconds ?? null;
+
+      await signalRService.connect();
+      connectionStore.setSignalR('Connected');
+
+      const ticket = await matchmakingService.enqueue({
+        playerName,
+        bestOf: activeBestOf,
+        moveTimeLimitSeconds: activeMoveTimeLimit,
+        seed
+      });
+
+      trackGameEvent('matchmaking_enqueue', {
+        status: ticket.status,
+        best_of: activeBestOf
+      });
+
+      if (ticket.status === 'Matched' && ticket.matchResult) {
+        await launchMatchedGame(playerName, ticket.matchResult);
+      } else {
+        activeTicketId = ticket.ticketId;
+        currentView = 'MATCHMAKING';
+        await signalRService.subscribeMatchmakingTicket(ticket.ticketId);
+      }
+    } catch (err: any) {
+      errorMessage = err.message || 'Failed to join matchmaking queue.';
+      showToast(errorMessage, 'error');
+    } finally {
+      isFindingMatch = false;
+    }
+  }
+
+  async function handleCancelMatchmaking() {
+    const ticketToCancel = activeTicketId;
+    activeTicketId = '';
+    if (ticketToCancel) {
+      await signalRService.unsubscribeMatchmakingTicket(ticketToCancel).catch(() => {});
+      await matchmakingService.cancel(ticketToCancel).catch(() => {});
+    }
+    await handleReturnHome();
   }
 
   async function handleProposeMove(event: CustomEvent<{ from: string; to: string; promotion?: PieceType }>) {
@@ -457,9 +595,10 @@
       <HomeScreen
         defaultSeed={customSeed}
         {isCreating}
+        {isFindingMatch}
         {errorMessage}
         on:createGame={handleCreateGame}
-        on:joinGame={handleJoinGame}
+        on:quickPlay={handleQuickPlay}
       />
     {:else if currentView === 'WAITING'}
       <WaitingRoom
@@ -468,6 +607,14 @@
         assignedColor={storeState.assignedColor}
         playerName={storeState.playerName}
         on:cancel={handleReturnHome}
+      />
+    {:else if currentView === 'MATCHMAKING'}
+      <MatchmakingQueueScreen
+        playerName={activeQueuePlayerName}
+        ticketId={activeTicketId}
+        bestOf={activeBestOf}
+        moveTimeLimitSeconds={activeMoveTimeLimit}
+        on:cancel={handleCancelMatchmaking}
       />
     {:else if currentView === 'JOIN'}
       <JoinGameScreen

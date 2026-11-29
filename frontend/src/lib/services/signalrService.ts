@@ -8,7 +8,8 @@ import type {
   PlayerConnectedData,
   PieceRevivedData,
   PiecesSwappedData,
-  EffectChosenData
+  EffectChosenData,
+  MatchFoundEventData
 } from '../types/game';
 
 export class SignalRService {
@@ -130,6 +131,20 @@ export class SignalRService {
   async getLegalMoves(gameId: string, playerToken: string): Promise<string[]> {
     if (!this.hubConnection) throw new Error('Not connected to SignalR');
     return this.hubConnection.invoke('GetLegalMoves', gameId, playerToken);
+  }
+
+  async subscribeMatchmakingTicket(ticketId: string): Promise<boolean> {
+    if (!this.hubConnection) throw new Error('Not connected to SignalR');
+    return this.hubConnection.invoke('SubscribeMatchmakingTicket', ticketId);
+  }
+
+  async unsubscribeMatchmakingTicket(ticketId: string): Promise<boolean> {
+    if (!this.hubConnection) return false;
+    return this.hubConnection.invoke('UnsubscribeMatchmakingTicket', ticketId);
+  }
+
+  onMatchFound(callback: (data: MatchFoundEventData) => void): void {
+    this.registerHandler('MatchFound', callback);
   }
 
   onActionRejected(callback: (data: { reason: string; currentRevision: number; expectedRevision?: number }) => void): void {

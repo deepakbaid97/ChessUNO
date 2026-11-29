@@ -19,7 +19,7 @@ namespace ChessUno.Core.Sessions;
 
 public interface IGameSessionRepository
 {
-    Task<GameSession> CreateSessionAsync(string creatorName, int? seed = null);
+    Task<GameSession> CreateSessionAsync(string creatorName, int? seed = null, PlayerColor? creatorColor = null);
     Task<GameSession?> GetByIdAsync(Guid gameId);
     Task<GameSession?> GetByInvitationTokenAsync(string token);
     Task<(GameSession Session, PlayerSession Player)?> JoinSessionAsync(string invitationToken, string playerName);
@@ -79,16 +79,17 @@ public class InMemoryGameSessionRepository : IGameSessionRepository
         throw new FileNotFoundException("Cannot locate configs/chess-uno.json.");
     }
 
-    public Task<GameSession> CreateSessionAsync(string creatorName, int? seed = null)
+    public Task<GameSession> CreateSessionAsync(string creatorName, int? seed = null, PlayerColor? creatorColor = null)
     {
         var gameId = Guid.NewGuid();
         var invitationToken = GameSession.GenerateSecureToken(16);
         var creatorToken = GameSession.GenerateSecureToken(24);
+        var assignedColor = creatorColor ?? GameSession.PickRandomColor(seed);
 
         var creator = PlayerSession.Create(
             playerId: Guid.NewGuid(),
             playerName: string.IsNullOrWhiteSpace(creatorName) ? "Player 1" : creatorName,
-            color: PlayerColor.White,
+            color: assignedColor,
             secretToken: creatorToken
         );
 
@@ -135,20 +136,28 @@ public class InMemoryGameSessionRepository : IGameSessionRepository
 
         lock (session)
         {
-            if (session.Status != SessionStatus.WaitingForPlayer || session.PlayerBlack != null)
+            if (session.Status != SessionStatus.WaitingForPlayer || session.IsFull)
             {
                 return Task.FromResult<(GameSession, PlayerSession)?>(null);
             }
 
-            var blackToken = GameSession.GenerateSecureToken(24);
+            var joinerColor = session.PlayerWhite == null ? PlayerColor.White : PlayerColor.Black;
+            var joinerToken = GameSession.GenerateSecureToken(24);
             var opponent = PlayerSession.Create(
                 playerId: Guid.NewGuid(),
                 playerName: string.IsNullOrWhiteSpace(playerName) ? "Player 2" : playerName,
-                color: PlayerColor.Black,
-                secretToken: blackToken
+                color: joinerColor,
+                secretToken: joinerToken
             );
 
-            session.PlayerBlack = opponent;
+            if (joinerColor == PlayerColor.White)
+            {
+                session.PlayerWhite = opponent;
+            }
+            else
+            {
+                session.PlayerBlack = opponent;
+            }
             session.Status = SessionStatus.Ready;
             session.GameRevision++;
 
@@ -283,10 +292,11 @@ public class InMemoryGameSessionRepository : IGameSessionRepository
         var session = new GameSession(
             snapshot.GameId,
             snapshot.InvitationTokenHash,
-            snapshot.PlayerWhite!,
+            snapshot.PlayerWhite ?? snapshot.PlayerBlack,
             controller
         )
         {
+            PlayerWhite = snapshot.PlayerWhite,
             PlayerBlack = snapshot.PlayerBlack,
             Status = snapshot.Status,
             CreatedAt = snapshot.CreatedAt,

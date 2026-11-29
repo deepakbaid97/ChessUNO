@@ -2,16 +2,16 @@
   import { createEventDispatcher } from 'svelte';
 
   export let isCreating: boolean = false;
+  export let isFindingMatch: boolean = false;
   export let errorMessage: string = '';
 
   const dispatch = createEventDispatcher<{
     createGame: { playerName: string; seed?: number };
-    joinGame: { invitationToken: string; playerName: string };
+    quickPlay: { playerName: string; bestOf?: number; moveTimeLimitSeconds?: number | null; seed?: number };
   }>();
 
   let createPlayerName = 'Alice';
-  let joinPlayerName = 'Bob';
-  let joinToken = '';
+  let quickPlayPlayerName = 'Challenger';
 
   export let defaultSeed: number | undefined = undefined;
 
@@ -25,20 +25,17 @@
     }
   }
 
-  function handleJoin() {
-    let token = joinToken.trim();
-    if (token.includes('/join/')) {
-      token = token.split('/join/')[1].split('?')[0].split('/')[0];
-    } else if (token.includes('join=')) {
-      const match = token.match(/join=([^&]+)/);
-      if (match) token = match[1];
-    }
-
-    if (token && joinPlayerName.trim()) {
-      dispatch('joinGame', {
-        invitationToken: token,
-        playerName: joinPlayerName.trim()
-      });
+  function handleQuickPlay() {
+    if (quickPlayPlayerName.trim()) {
+      const payload: { playerName: string; bestOf?: number; moveTimeLimitSeconds?: number | null; seed?: number } = {
+        playerName: quickPlayPlayerName.trim(),
+        bestOf: 1,
+        moveTimeLimitSeconds: null
+      };
+      if (defaultSeed !== undefined) {
+        payload.seed = defaultSeed;
+      }
+      dispatch('quickPlay', payload);
     }
   }
 </script>
@@ -59,10 +56,10 @@
   <div class="modes-grid">
     <div class="mode-card panel">
       <div class="mode-header">
-        <span class="mode-tag white-tag">White • Host</span>
+        <span class="mode-tag white-tag">Random Color • Host</span>
         <h3>Create Match</h3>
       </div>
-      <p class="mode-desc">Start a new game session as White and generate an invitation link for your opponent.</p>
+      <p class="mode-desc">Start a new game session with a randomly assigned color and share an invite link or QR code.</p>
 
       <div class="form-group">
         <label for="create-name">Player Name</label>
@@ -92,48 +89,34 @@
 
     <div class="mode-card panel">
       <div class="mode-header">
-        <span class="mode-tag black-tag">Black • Challenger</span>
-        <h3>Join Match</h3>
+        <span class="mode-tag green-tag">Auto-Queue • Matchmaking</span>
+        <h3>Quick Play</h3>
       </div>
-      <p class="mode-desc">Paste an invitation link or token from a host to join their board as Black.</p>
+      <p class="mode-desc">Enter the live matchmaking queue and automatically pair with the next available player.</p>
 
       <div class="form-group">
-        <label for="join-name">Player Name</label>
+        <label for="quickplay-name">Player Name</label>
         <input
-          id="join-name"
-          bind:value={joinPlayerName}
+          id="quickplay-name"
+          bind:value={quickPlayPlayerName}
           placeholder="Enter your name"
+          disabled={isFindingMatch}
           autocomplete="off"
           spellcheck="false"
           data-gramm="false"
           data-gramm_editor="false"
           data-enable-grammarly="false"
-          data-testid="input-join-name"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="join-token">Invitation Link or Token</label>
-        <input
-          id="join-token"
-          bind:value={joinToken}
-          placeholder="Paste invitation URL or token"
-          autocomplete="off"
-          spellcheck="false"
-          data-gramm="false"
-          data-gramm_editor="false"
-          data-enable-grammarly="false"
-          data-testid="input-join-token"
+          data-testid="input-quickplay-name"
         />
       </div>
 
       <button
-        class="btn btn-primary btn-block"
-        on:click={handleJoin}
-        disabled={!joinToken.trim() || !joinPlayerName.trim()}
-        data-testid="btn-join-game"
+        class="btn btn-green btn-block"
+        on:click={handleQuickPlay}
+        disabled={isFindingMatch || !quickPlayPlayerName.trim()}
+        data-testid="btn-quick-play"
       >
-        Join Match
+        {isFindingMatch ? 'Joining Queue...' : 'Find Opponent'}
       </button>
     </div>
   </div>
@@ -272,10 +255,20 @@
     border: 1px solid rgba(243, 244, 246, 0.25);
   }
 
-  .black-tag {
-    background-color: rgba(59, 130, 246, 0.14);
-    color: #93c5fd;
-    border: 1px solid rgba(59, 130, 246, 0.3);
+  .green-tag {
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+
+  .btn-green {
+    background-color: var(--accent-green);
+    color: #052e16;
+    font-weight: 700;
+  }
+
+  .btn-green:hover:not(:disabled) {
+    filter: brightness(1.08);
   }
 
   h3 {

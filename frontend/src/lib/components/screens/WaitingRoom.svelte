@@ -1,12 +1,15 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { PlayerColor } from '../../types/game';
+  import { defaultQrCodeService, type IQrCodeGenerator } from '../../services/qr/qrCodeService';
+  import QrCodeCard from '../game/QrCodeCard.svelte';
 
   export let invitationUrl: string;
   export let invitationToken: string;
   export let assignedColor: PlayerColor = 'White';
   export let playerName: string = 'Host';
   export let connectionProgress: string = 'Connected to room. Waiting for Player 2...';
+  export let qrGenerator: IQrCodeGenerator = defaultQrCodeService;
 
   const dispatch = createEventDispatcher<{
     cancel: void;
@@ -37,7 +40,9 @@
     </div>
 
     <h2>Waiting for Opponent</h2>
-    <p class="subtitle">Share this invitation link with Player 2 to start the match:</p>
+    <p class="subtitle">Share this invitation link or have Player 2 scan the QR code to start the match:</p>
+
+    <QrCodeCard url={invitationUrl} {qrGenerator} />
 
     <div class="invite-container">
       <input
@@ -66,11 +71,15 @@
       </div>
       <div class="info-row">
         <span>Your Color</span>
-        <strong class="color-tag white">{assignedColor} (First Turn)</strong>
+        <strong class="color-tag {assignedColor.toLowerCase()}">
+          {assignedColor} {assignedColor === 'White' ? '(First Turn)' : '(Second Turn)'}
+        </strong>
       </div>
       <div class="info-row">
         <span>Opponent Color</span>
-        <strong class="color-tag black">Black</strong>
+        <strong class="color-tag {assignedColor === 'White' ? 'black' : 'white'}">
+          {assignedColor === 'White' ? 'Black' : 'White'}
+        </strong>
       </div>
       <div class="info-row">
         <span>Session Token</span>

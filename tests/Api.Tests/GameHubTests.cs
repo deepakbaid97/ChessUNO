@@ -57,7 +57,7 @@ public class GameHubTests : IClassFixture<WebApplicationFactory<Program>>
         var snapshot = await snapshotTcs.Task;
         Assert.Equal(created.GameId, snapshot.GameId);
         Assert.NotNull(snapshot.BoardFen);
-        Assert.Equal("White", snapshot.AssignedColor);
+        Assert.Equal(created.AssignedColor, snapshot.AssignedColor);
     }
 
     [Fact]
@@ -123,6 +123,14 @@ public class GameHubTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var createResponse = await _httpClient.PostAsJsonAsync("/api/games", new { PlayerName = "Alice" });
         var created = await createResponse.Content.ReadFromJsonAsync<CreateGameResponse>();
+        var joinResponse = await _httpClient.PostAsJsonAsync("/api/games/join", new
+        {
+            InvitationToken = created!.InvitationToken,
+            PlayerName = "Bob"
+        });
+        var joined = await joinResponse.Content.ReadFromJsonAsync<JoinGameResponse>();
+
+        var whiteToken = created.AssignedColor == "White" ? created.PlayerToken : joined!.PlayerToken;
 
         await using var connectionA = CreateHubConnection();
         var cardDrawnTcs = new TaskCompletionSource<CardDrawnBroadcastDto>();
@@ -133,10 +141,10 @@ public class GameHubTests : IClassFixture<WebApplicationFactory<Program>>
         });
 
         await connectionA.StartAsync();
-        await connectionA.InvokeAsync<bool>("JoinGameRoom", created!.GameId, created.PlayerToken);
+        await connectionA.InvokeAsync<bool>("JoinGameRoom", created.GameId, whiteToken);
 
-        // Player A draws card
-        var drawSuccess = await connectionA.InvokeAsync<bool>("DrawCard", created.GameId, created.PlayerToken);
+        // White player draws card
+        var drawSuccess = await connectionA.InvokeAsync<bool>("DrawCard", created.GameId, whiteToken);
         Assert.True(drawSuccess);
 
         var received = await Task.WhenAny(cardDrawnTcs.Task, Task.Delay(5000));
@@ -218,23 +226,30 @@ public class GameHubTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var createResponse = await _httpClient.PostAsJsonAsync("/api/games", new { PlayerName = "Alice" });
         var created = await createResponse.Content.ReadFromJsonAsync<CreateGameResponse>();
+        var joinResponse = await _httpClient.PostAsJsonAsync("/api/games/join", new
+        {
+            InvitationToken = created!.InvitationToken,
+            PlayerName = "Bob"
+        });
+        var joined = await joinResponse.Content.ReadFromJsonAsync<JoinGameResponse>();
+        var whiteToken = created.AssignedColor == "White" ? created.PlayerToken : joined!.PlayerToken;
 
         // Inject WILD_CHOICE card directly into session controller for test
         var sessionRepo = _factory.Services.GetService(typeof(ChessUno.Core.Sessions.IGameSessionRepository)) as ChessUno.Core.Sessions.IGameSessionRepository;
-        var session = await sessionRepo!.GetByIdAsync(created!.GameId);
+        var session = await sessionRepo!.GetByIdAsync(created.GameId);
         var wildCard = new ChessUno.Core.Cards.CardInstance(Guid.NewGuid(), new ChessUno.Core.Cards.CardDefinition("card-wild", "Wild", "WILD", 4, "WILD_CHOICE", ""));
         session!.EngineController.InjectNextCard(wildCard);
 
         await using var connectionA = CreateHubConnection();
         await connectionA.StartAsync();
-        await connectionA.InvokeAsync<bool>("JoinGameRoom", created.GameId, created.PlayerToken);
+        await connectionA.InvokeAsync<bool>("JoinGameRoom", created.GameId, whiteToken);
 
         // Draw card (now in AwaitingChoice)
-        await connectionA.InvokeAsync<bool>("DrawCard", created.GameId, created.PlayerToken);
+        await connectionA.InvokeAsync<bool>("DrawCard", created.GameId, whiteToken);
         Assert.Equal(ChessUno.Core.Domain.Turn.TurnPhase.AwaitingChoice, session.EngineController.CurrentTurn.Phase);
 
         // Submit choice MOVE_1
-        var choiceSuccess = await connectionA.InvokeAsync<bool>("SubmitChoice", created.GameId, created.PlayerToken, "MOVE_1");
+        var choiceSuccess = await connectionA.InvokeAsync<bool>("SubmitChoice", created.GameId, whiteToken, "MOVE_1");
         Assert.True(choiceSuccess);
         Assert.Equal(ChessUno.Core.Domain.Turn.TurnPhase.ActionPhase, session.EngineController.CurrentTurn.Phase);
         Assert.Equal(1, session.EngineController.CurrentTurn.RemainingMoves);

@@ -16,16 +16,24 @@ namespace ChessUno.Web.Hubs;
 public class GameHub : Hub
 {
     private readonly IGameSessionRepository _sessionRepository;
+    private readonly ChessUno.Core.Matchmaking.IMatchmakingService? _matchmakingService;
     private readonly IChessEngine _chessEngine = new ChessEngine();
     private static readonly ConcurrentDictionary<string, (Guid GameId, PlayerColor Color, string PlayerName)> _connections = new();
+    private static readonly ConcurrentDictionary<string, Guid> _matchmakingConnections = new();
 
-    public GameHub(IGameSessionRepository sessionRepository)
+    public GameHub(IGameSessionRepository sessionRepository, ChessUno.Core.Matchmaking.IMatchmakingService? matchmakingService = null)
     {
         _sessionRepository = sessionRepository;
+        _matchmakingService = matchmakingService;
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        if (_matchmakingConnections.TryRemove(Context.ConnectionId, out var ticketId) && _matchmakingService != null)
+        {
+            await _matchmakingService.CancelTicketAsync(ticketId);
+        }
+
         if (_connections.TryRemove(Context.ConnectionId, out var info))
         {
             await _sessionRepository.UpdatePlayerConnectionStatusAsync(info.GameId, info.Color, false);
@@ -650,6 +658,45 @@ public class GameHub : Hub
         if (session.AuthenticatePlayer(token, PlayerColor.Black)) return session.PlayerBlack;
         return null;
     }
+
+    public async Task<bool> SubscribeMatchmakingTicket(Guid ticketId)
+    {
+        var groupName = GetMatchmakingTicketGroupName(ticketId);
+        _matchmakingConnections[Context.ConnectionId] = ticketId;
+        await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+
+        if (_matchmakingService != null)
+        {
+            var ticket = await _matchmakingService.GetTicketStatusAsync(ticketId);
+            if (ticket?.Status == ChessUno.Core.Matchmaking.MatchTicketStatus.Matched && ticket.MatchResult != null)
+            {
+                var creds = ticket.MatchResult;
+                await Clients.Caller.SendAsync("MatchFound", new
+                {
+                    TicketId = ticketId,
+                    GameId = creds.GameId,
+                    InvitationToken = creds.InvitationToken,
+                    PlayerId = creds.PlayerId,
+                    PlayerToken = creds.PlayerToken,
+                    AssignedColor = creds.AssignedColor,
+                    OpponentName = creds.OpponentName,
+                    Rules = creds.Rules
+                });
+            }
+        }
+
+        return true;
+    }
+
+    public async Task<bool> UnsubscribeMatchmakingTicket(Guid ticketId)
+    {
+        _matchmakingConnections.TryRemove(Context.ConnectionId, out _);
+        var groupName = GetMatchmakingTicketGroupName(ticketId);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
+        return true;
+    }
+
+    public static string GetMatchmakingTicketGroupName(Guid ticketId) => $"matchmaking-{ticketId}";
 
     private static string GetGroupName(Guid gameId) => $"game-{gameId}";
 }

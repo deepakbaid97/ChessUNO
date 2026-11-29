@@ -1,6 +1,8 @@
 using System;
+using ChessUno.Core.Matchmaking;
 using ChessUno.Core.Sessions;
 using ChessUno.Web.Data;
+using ChessUno.Web.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -97,6 +99,12 @@ else
     Console.WriteLine("[ChessUNO Startup] Initializing volatile InMemory Game Session Repository (Development/Testing only).");
     builder.Services.AddSingleton<IGameSessionRepository, InMemoryGameSessionRepository>();
 }
+
+// SOLID Matchmaking Registrations
+builder.Services.AddSingleton<IMatchmakingQueue, InMemoryMatchmakingQueue>();
+builder.Services.AddSingleton<IMatchmakingStrategy, ExactRulesMatchStrategy>();
+builder.Services.AddSingleton<IMatchmakingNotifier, SignalRMatchmakingNotifier>();
+builder.Services.AddSingleton<IMatchmakingService, MatchmakingService>();
 
 // Configurable CORS with explicit allowlist (no wildcards in production)
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [

@@ -45,14 +45,15 @@ public class GamesController : ControllerBase
         }
 
         var invitationUrl = $"{baseUrl}/join/{session.InvitationToken}";
+        var creator = session.GetCreatorOrFirstPlayer()!;
 
         var response = new CreateGameResponseDto(
             GameId: session.GameId,
             InvitationToken: session.InvitationToken ?? string.Empty,
             InvitationUrl: invitationUrl,
-            PlayerId: session.PlayerWhite!.PlayerId.ToString(),
-            PlayerToken: session.PlayerWhite.SecretToken ?? string.Empty,
-            AssignedColor: session.PlayerWhite.Color.ToString(),
+            PlayerId: creator.PlayerId.ToString(),
+            PlayerToken: creator.SecretToken ?? string.Empty,
+            AssignedColor: creator.Color.ToString(),
             Status: session.Status.ToString()
         );
 
@@ -68,7 +69,7 @@ public class GamesController : ControllerBase
             return NotFound(new { error = "Game session not found for the provided invitation token." });
         }
 
-        if (existing.Status != SessionStatus.WaitingForPlayer || existing.PlayerBlack != null)
+        if (existing.Status != SessionStatus.WaitingForPlayer || existing.IsFull)
         {
             return Conflict(new { error = "Game session is already full or no longer accepting players." });
         }
@@ -122,11 +123,14 @@ public class GamesController : ControllerBase
             return NotFound(new { error = "Game not found." });
         }
 
+        var creator = session.GetCreatorOrFirstPlayer();
+        var joinerColor = session.PlayerWhite == null ? "White" : "Black";
+
         return Ok(new InvitationInfoDto(
             GameId: session.GameId,
             Status: session.Status.ToString(),
-            CreatorName: session.PlayerWhite?.PlayerName ?? "Host",
-            AssignedColor: "Black"
+            CreatorName: creator?.PlayerName ?? "Host",
+            AssignedColor: joinerColor
         ));
     }
 }

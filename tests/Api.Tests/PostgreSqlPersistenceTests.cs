@@ -91,12 +91,21 @@ public class PostgreSqlPersistenceTests : IAsyncLifetime
         Assert.NotNull(entity);
         Assert.Equal(session.InvitationTokenHash, entity.InvitationTokenHash);
         Assert.Equal("WaitingForPlayer", entity.Status.ToString());
-        Assert.Equal("Alice", entity.PlayerWhiteName);
-        Assert.Equal(session.PlayerWhite!.TokenHash, entity.PlayerWhiteTokenHash);
+        var creator = session.GetCreatorOrFirstPlayer()!;
+        if (creator.Color == PlayerColor.White)
+        {
+            Assert.Equal("Alice", entity.PlayerWhiteName);
+            Assert.Equal(creator.TokenHash, entity.PlayerWhiteTokenHash);
+        }
+        else
+        {
+            Assert.Equal("Alice", entity.PlayerBlackName);
+            Assert.Equal(creator.TokenHash, entity.PlayerBlackTokenHash);
+        }
 
         // Crucial security verification: raw tokens MUST NOT be present in snapshotJson
         Assert.DoesNotContain(session.InvitationToken!, entity.SnapshotJson);
-        Assert.DoesNotContain(session.PlayerWhite.SecretToken!, entity.SnapshotJson);
+        Assert.DoesNotContain(creator.SecretToken!, entity.SnapshotJson);
     }
 
     [Fact]
@@ -104,26 +113,36 @@ public class PostgreSqlPersistenceTests : IAsyncLifetime
     {
         var repo = new PostgreSqlGameSessionRepository(_options);
         var session = await repo.CreateSessionAsync("Alice", seed: 42);
+        var creator = session.GetCreatorOrFirstPlayer()!;
+        var expectedJoinerColor = creator.Color == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
 
         var joinResult = await repo.JoinSessionAsync(session.InvitationToken!, "Bob");
         Assert.NotNull(joinResult);
 
-        var (updatedSession, blackPlayer) = joinResult.Value;
-        Assert.Equal("Bob", blackPlayer.PlayerName);
-        Assert.Equal(PlayerColor.Black, blackPlayer.Color);
+        var (updatedSession, joinedPlayer) = joinResult.Value;
+        Assert.Equal("Bob", joinedPlayer.PlayerName);
+        Assert.Equal(expectedJoinerColor, joinedPlayer.Color);
         Assert.Equal(SessionStatus.Ready, updatedSession.Status);
 
         // Verify in database
         await using var db = new ChessUnoDbContext(_options);
         var entity = await db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.GameId == session.GameId);
         Assert.NotNull(entity);
-        Assert.Equal("Bob", entity.PlayerBlackName);
-        Assert.Equal(blackPlayer.TokenHash, entity.PlayerBlackTokenHash);
+        if (expectedJoinerColor == PlayerColor.Black)
+        {
+            Assert.Equal("Bob", entity.PlayerBlackName);
+            Assert.Equal(joinedPlayer.TokenHash, entity.PlayerBlackTokenHash);
+        }
+        else
+        {
+            Assert.Equal("Bob", entity.PlayerWhiteName);
+            Assert.Equal(joinedPlayer.TokenHash, entity.PlayerWhiteTokenHash);
+        }
         Assert.Equal(SessionStatus.Ready, entity.Status);
         Assert.Equal(2, entity.GameRevision);
 
         // Verify snapshot does not contain Bob's raw secret token
-        Assert.DoesNotContain(blackPlayer.SecretToken!, entity.SnapshotJson);
+        Assert.DoesNotContain(joinedPlayer.SecretToken!, entity.SnapshotJson);
     }
 
     [Fact]
@@ -133,7 +152,7 @@ public class PostgreSqlPersistenceTests : IAsyncLifetime
         var session = await repo1.CreateSessionAsync("Alice", seed: 42);
         var joinResult = await repo1.JoinSessionAsync(session.InvitationToken!, "Bob");
         var rawWhiteToken = session.PlayerWhite!.SecretToken!;
-        var rawBlackToken = joinResult!.Value.Player.SecretToken!;
+        var rawBlackToken = session.PlayerBlack!.SecretToken!;
 
         // Advance state by drawing a card for White
         var drawnCard = session.EngineController.DrawCard(PlayerColor.White);

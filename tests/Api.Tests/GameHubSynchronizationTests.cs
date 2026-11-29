@@ -72,19 +72,21 @@ public class GameHubSynchronizationTests : IClassFixture<WebApplicationFactory<P
             PlayerName = "Bob"
         });
         Assert.True(joinRes.IsSuccessStatusCode);
+        var joined = await joinRes.Content.ReadFromJsonAsync<JoinGameResponse>();
+        var whiteToken = created.AssignedColor == "White" ? created.PlayerToken : joined!.PlayerToken;
 
         await using var connectionA = CreateHubConnection();
         await connectionA.StartAsync();
-        await connectionA.InvokeAsync<bool>("JoinGameRoom", created.GameId, created.PlayerToken);
+        await connectionA.InvokeAsync<bool>("JoinGameRoom", created.GameId, whiteToken);
 
         const string actionId = "client-retry-uuid-777";
 
         // First attempt to draw card
-        var firstResult = await connectionA.InvokeAsync<bool>("DrawCardWithIdempotency", created.GameId, created.PlayerToken, actionId, null);
+        var firstResult = await connectionA.InvokeAsync<bool>("DrawCardWithIdempotency", created.GameId, whiteToken, actionId, null);
         Assert.True(firstResult);
 
         // Network retry with exact same actionId
-        var retryResult = await connectionA.InvokeAsync<bool>("DrawCardWithIdempotency", created.GameId, created.PlayerToken, actionId, null);
+        var retryResult = await connectionA.InvokeAsync<bool>("DrawCardWithIdempotency", created.GameId, whiteToken, actionId, null);
         Assert.True(retryResult);
     }
 
@@ -127,7 +129,7 @@ public class GameHubSynchronizationTests : IClassFixture<WebApplicationFactory<P
 
         var disconnected = await disconnectTcs.Task;
         Assert.Equal("Bob", disconnected.PlayerName);
-        Assert.Equal("Black", disconnected.Color);
+        Assert.Equal(joined.AssignedColor, disconnected.Color);
     }
 }
 

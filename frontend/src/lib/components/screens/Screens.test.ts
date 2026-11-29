@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import HomeScreen from './HomeScreen.svelte';
 import WaitingRoom from './WaitingRoom.svelte';
 import JoinGameScreen from './JoinGameScreen.svelte';
+import MatchmakingQueueScreen from './MatchmakingQueueScreen.svelte';
 import GameOverModal from '../game/GameOverModal.svelte';
 
 describe('Screen Components', () => {
@@ -21,6 +22,76 @@ describe('Screen Components', () => {
     await fireEvent.click(btn);
 
     expect(createEvent).toEqual({ playerName: 'Magnus' });
+  });
+
+  it('HomeScreen triggers quickPlay matchmaking with player name', async () => {
+    const { component, getByTestId } = render(HomeScreen);
+
+    let quickPlayEvent: any = null;
+    component.$on('quickPlay', (e) => {
+      quickPlayEvent = e.detail;
+    });
+
+    const input = getByTestId('input-quickplay-name');
+    await fireEvent.input(input, { target: { value: 'Hikaru' } });
+
+    const btn = getByTestId('btn-quick-play');
+    await fireEvent.click(btn);
+
+    expect(quickPlayEvent).toEqual({
+      playerName: 'Hikaru',
+      bestOf: 1,
+      moveTimeLimitSeconds: null
+    });
+  });
+
+  it('WaitingRoom renders QR code card via injected IQrCodeGenerator', async () => {
+    const mockQrGenerator = {
+      generateSvg: vi.fn().mockResolvedValue('<svg data-testid="mock-qr-svg"></svg>'),
+      generateDataUrl: vi.fn().mockResolvedValue('data:image/png;base64,123')
+    };
+
+    const { getByTestId } = render(WaitingRoom, {
+      props: {
+        invitationUrl: 'http://localhost:5173/join/token123',
+        invitationToken: 'token123',
+        playerName: 'Alice',
+        assignedColor: 'White',
+        qrGenerator: mockQrGenerator
+      }
+    });
+
+    expect(getByTestId('qr-code-card')).toBeTruthy();
+    await waitFor(() => {
+      expect(mockQrGenerator.generateSvg).toHaveBeenCalledWith(
+        'http://localhost:5173/join/token123',
+        expect.objectContaining({ width: 176 })
+      );
+      expect(getByTestId('qr-svg-wrapper').innerHTML).toContain('mock-qr-svg');
+    });
+  });
+
+  it('MatchmakingQueueScreen displays queue details and dispatches cancel', async () => {
+    const { getByTestId, getByText, component } = render(MatchmakingQueueScreen, {
+      props: {
+        playerName: 'Kasparov',
+        ticketId: '12345678-abcd-ef00',
+        bestOf: 3,
+        moveTimeLimitSeconds: 30
+      }
+    });
+
+    expect(getByText('Kasparov')).toBeTruthy();
+    expect(getByText('Best of 3 Series')).toBeTruthy();
+    expect(getByText('30s per move')).toBeTruthy();
+
+    let cancelled = false;
+    component.$on('cancel', () => {
+      cancelled = true;
+    });
+
+    await fireEvent.click(getByTestId('btn-cancel-matchmaking'));
+    expect(cancelled).toBe(true);
   });
 
   it('WaitingRoom displays link and copies to clipboard', async () => {

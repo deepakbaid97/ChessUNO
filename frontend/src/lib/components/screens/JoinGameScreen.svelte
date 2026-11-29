@@ -73,16 +73,16 @@
       <div class="valid-state">
         <span class="invite-tag">Match Invitation</span>
         <h2>Join Match</h2>
-        <p class="subtitle">You have been invited to challenge <strong>{invitationInfo?.creatorName}</strong>. Enter your name below to join as Black.</p>
+        <p class="subtitle">You have been invited to challenge <strong>{invitationInfo?.creatorName}</strong>. Enter your name below to join as {invitationInfo?.assignedColor || 'Challenger'}.</p>
 
         <div class="details-box">
           <div class="detail-row">
             <span>Host</span>
-            <strong>{invitationInfo?.creatorName} (White)</strong>
+            <strong>{invitationInfo?.creatorName} ({invitationInfo?.assignedColor === 'White' ? 'Black' : 'White'})</strong>
           </div>
           <div class="detail-row">
             <span>Your Assigned Color</span>
-            <strong class="color-tag black">Black</strong>
+            <strong class="color-tag {(invitationInfo?.assignedColor || 'Black').toLowerCase()}">{invitationInfo?.assignedColor || 'Black'}</strong>
           </div>
           <div class="detail-row">
             <span>Match Status</span>
