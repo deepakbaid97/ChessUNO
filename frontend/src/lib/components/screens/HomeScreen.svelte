@@ -7,14 +7,11 @@
 
   const dispatch = createEventDispatcher<{
     createGame: { playerName: string; seed?: number };
-    joinGame: { invitationToken: string; playerName: string };
     quickPlay: { playerName: string; bestOf?: number; moveTimeLimitSeconds?: number | null; seed?: number };
   }>();
 
   let createPlayerName = 'Alice';
-  let joinPlayerName = 'Bob';
   let quickPlayPlayerName = 'Challenger';
-  let joinToken = '';
 
   export let defaultSeed: number | undefined = undefined;
 
@@ -39,23 +36,6 @@
         payload.seed = defaultSeed;
       }
       dispatch('quickPlay', payload);
-    }
-  }
-
-  function handleJoin() {
-    let token = joinToken.trim();
-    if (token.includes('/join/')) {
-      token = token.split('/join/')[1].split('?')[0].split('/')[0];
-    } else if (token.includes('join=')) {
-      const match = token.match(/join=([^&]+)/);
-      if (match) token = match[1];
-    }
-
-    if (token && joinPlayerName.trim()) {
-      dispatch('joinGame', {
-        invitationToken: token,
-        playerName: joinPlayerName.trim()
-      });
     }
   }
 </script>
@@ -104,53 +84,6 @@
         data-testid="btn-create-game"
       >
         {isCreating ? 'Creating Match...' : 'Create Match & Get Link'}
-      </button>
-    </div>
-
-    <div class="mode-card panel">
-      <div class="mode-header">
-        <span class="mode-tag black-tag">Invite Link • Challenger</span>
-        <h3>Join Match</h3>
-      </div>
-      <p class="mode-desc">Paste an invitation link or token from a host to join their board.</p>
-
-      <div class="form-group">
-        <label for="join-name">Player Name</label>
-        <input
-          id="join-name"
-          bind:value={joinPlayerName}
-          placeholder="Enter your name"
-          autocomplete="off"
-          spellcheck="false"
-          data-gramm="false"
-          data-gramm_editor="false"
-          data-enable-grammarly="false"
-          data-testid="input-join-name"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="join-token">Invitation Link or Token</label>
-        <input
-          id="join-token"
-          bind:value={joinToken}
-          placeholder="Paste invitation URL or token"
-          autocomplete="off"
-          spellcheck="false"
-          data-gramm="false"
-          data-gramm_editor="false"
-          data-enable-grammarly="false"
-          data-testid="input-join-token"
-        />
-      </div>
-
-      <button
-        class="btn btn-primary btn-block"
-        on:click={handleJoin}
-        disabled={!joinToken.trim() || !joinPlayerName.trim()}
-        data-testid="btn-join-game"
-      >
-        Join Match
       </button>
     </div>
 
@@ -283,11 +216,11 @@
 
   .modes-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr 1fr;
     gap: 18px;
   }
 
-  @media (max-width: 820px) {
+  @media (max-width: 680px) {
     .modes-grid {
       grid-template-columns: 1fr;
     }
@@ -320,12 +253,6 @@
     background-color: rgba(243, 244, 246, 0.12);
     color: #f9fafb;
     border: 1px solid rgba(243, 244, 246, 0.25);
-  }
-
-  .black-tag {
-    background-color: rgba(59, 130, 246, 0.14);
-    color: #93c5fd;
-    border: 1px solid rgba(59, 130, 246, 0.3);
   }
 
   .green-tag {

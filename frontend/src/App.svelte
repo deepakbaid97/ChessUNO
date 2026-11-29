@@ -598,7 +598,6 @@
         {isFindingMatch}
         {errorMessage}
         on:createGame={handleCreateGame}
-        on:joinGame={handleJoinGame}
         on:quickPlay={handleQuickPlay}
       />
     {:else if currentView === 'WAITING'}
